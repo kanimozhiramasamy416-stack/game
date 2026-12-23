@@ -73,7 +73,9 @@ let level = 1;
 let lives = 3;
 let invulnTimer = 0;
 let energy = 100;
-let score = 0;
+let score = 0; // Frame counter used for animations
+let totalScore = 0;
+let moveScoreTimer = 0;
 let gridOffset = 0;
 let animationId = null;
 let isSafePulse = true;
@@ -81,7 +83,9 @@ let pulseTimer = 0;
 let pulseBlend = 0; // 0 = safe, 1 = unsafe (smoothly interpolated)
 const pulseRings = [];
 const obstacles = [];
+const rewards = [];
 let spawnTimer = 0;
+let rewardSpawnTimer = 0;
 let envSwitch = null; // { x, y, size, active }
 let laserGate = null; // { x, y, width, height, active }
 
@@ -161,12 +165,19 @@ function updateEnergyUI() {
       : "linear-gradient(90deg, #ff2a6d, #ff9e00)";
 }
 
+function addScore(points) {
+  totalScore += points;
+  scoreEl.textContent = totalScore;
+}
+
 function resetGame() {
   level = 1;
   lives = 3;
   invulnTimer = 0;
   energy = 100;
   score = 0;
+  totalScore = 0;
+  moveScoreTimer = 0;
   scoreEl.textContent = "0";
   levelBadgeEl.textContent = "LVL 1";
   isSafePulse = true;
@@ -174,7 +185,9 @@ function resetGame() {
   pulseBlend = 0;
   pulseRings.length = 0;
   obstacles.length = 0;
+  rewards.length = 0;
   spawnTimer = 0;
+  rewardSpawnTimer = 0;
   envSwitch = null;
   laserGate = null;
   updatePulseUI();
@@ -245,6 +258,19 @@ function spawnObstacle() {
   }
 }
 
+function spawnReward() {
+  const size = 20;
+  const y = 60 + Math.floor(Math.random() * (GROUND_Y - size - 80));
+  rewards.push({
+    x: LOGICAL_WIDTH + 20,
+    y,
+    width: size,
+    height: size,
+    speed: 3.2,
+    points: 25,
+  });
+}
+
 function spawnLevel2SwitchAndGate() {
   if (envSwitch || laserGate) return;
   envSwitch = {
@@ -287,18 +313,17 @@ function handlePlayerHit(reason) {
 
 function triggerGameOver(reason = "You hit a hazard!") {
   isRunning = false;
-  const finalScore = Math.floor(score / 6);
   overlayTitle.textContent = "GAME OVER";
-  overlaySubtitle.textContent = `${reason} Final Score: ${finalScore}`;
+  overlaySubtitle.textContent = `${reason} Total Score: ${totalScore}`;
   startBtn.textContent = "PLAY AGAIN";
   overlay.classList.remove("hidden");
 }
 
 function triggerVictory() {
   isRunning = false;
-  const finalScore = Math.floor(score / 6);
+  addScore(200); // Final level completion bonus
   overlayTitle.textContent = "MISSION COMPLETE!";
-  overlaySubtitle.textContent = `You conquered all 5 levels of Pulse Runner! Final Score: ${finalScore}`;
+  overlaySubtitle.textContent = `You conquered all 5 levels of Pulse Runner! Total Score: ${totalScore}`;
   startBtn.textContent = "PLAY AGAIN";
   overlay.classList.remove("hidden");
 }
@@ -316,32 +341,37 @@ function update() {
   if (!isRunning) return;
 
   score += 1;
-  const displayScore = Math.floor(score / 6);
-  scoreEl.textContent = displayScore;
+  if (score % 12 === 0) {
+    addScore(1); // Base survival score
+  }
 
   // Advance through levels when reaching score thresholds
-  if (level === 1 && displayScore >= LEVEL_2_SCORE_THRESHOLD) {
+  if (level === 1 && totalScore >= LEVEL_2_SCORE_THRESHOLD) {
     level = 2;
     levelBadgeEl.textContent = "LVL 2";
     energy = 100;
+    addScore(100); // Level 1 completion bonus
     updateEnergyUI();
     spawnLevel2SwitchAndGate();
-  } else if (level === 2 && displayScore >= LEVEL_3_SCORE_THRESHOLD) {
+  } else if (level === 2 && totalScore >= LEVEL_3_SCORE_THRESHOLD) {
     level = 3;
     levelBadgeEl.textContent = "LVL 3";
     energy = 100;
+    addScore(100); // Level 2 completion bonus
     updateEnergyUI();
-  } else if (level === 3 && displayScore >= LEVEL_4_SCORE_THRESHOLD) {
+  } else if (level === 3 && totalScore >= LEVEL_4_SCORE_THRESHOLD) {
     level = 4;
     levelBadgeEl.textContent = "LVL 4";
     energy = 100;
+    addScore(100); // Level 3 completion bonus
     updateEnergyUI();
-  } else if (level === 4 && displayScore >= LEVEL_5_SCORE_THRESHOLD) {
+  } else if (level === 4 && totalScore >= LEVEL_5_SCORE_THRESHOLD) {
     level = 5;
     levelBadgeEl.textContent = "LVL 5 (FINAL)";
     energy = 100;
+    addScore(100); // Level 4 completion bonus
     updateEnergyUI();
-  } else if (level === 5 && displayScore >= FINAL_OBJECTIVE_SCORE) {
+  } else if (level === 5 && totalScore >= FINAL_OBJECTIVE_SCORE) {
     triggerVictory();
     return;
   }
@@ -375,6 +405,32 @@ function update() {
     pulseRings[i].alpha *= 0.95;
     if (pulseRings[i].alpha < 0.02) {
       pulseRings.splice(i, 1);
+    }
+  }
+
+  // Spawn and collect rewards
+  rewardSpawnTimer += 1;
+  if (rewardSpawnTimer >= 140) {
+    spawnReward();
+    rewardSpawnTimer = 0;
+  }
+
+  for (let i = rewards.length - 1; i >= 0; i--) {
+    const rew = rewards[i];
+    rew.x -= rew.speed;
+
+    if (checkCollision(player, rew)) {
+      addScore(rew.points);
+      if (level >= 2) {
+        energy = Math.min(100, energy + 10);
+        updateEnergyUI();
+      }
+      rewards.splice(i, 1);
+      continue;
+    }
+
+    if (rew.x + rew.width < -20) {
+      rewards.splice(i, 1);
     }
   }
 
@@ -454,6 +510,15 @@ function update() {
     player.x = Math.max(0, Math.min(LOGICAL_WIDTH - player.width, player.x));
     player.y = Math.max(0, Math.min(GROUND_Y - player.height, player.y));
     player.isGrounded = player.y >= GROUND_Y - player.height - 1;
+
+    // Award points for successful movement during safe pulse windows
+    if (Math.abs(player.vx) > 0.2 || Math.abs(player.vy) > 0.2) {
+      moveScoreTimer += 1;
+      if (moveScoreTimer >= 10) {
+        addScore(2);
+        moveScoreTimer = 0;
+      }
+    }
 
     // Level 2 & 3: Strict energy limit — drains when moving
     if (level >= 2 && (Math.abs(player.vx) > 0.2 || Math.abs(player.vy) > 0.2)) {
@@ -695,6 +760,26 @@ function drawPulseBorder() {
   ctx.restore();
 }
 
+function drawRewards() {
+  for (const rew of rewards) {
+    const cx = rew.x + rew.width / 2;
+    const cy = rew.y + rew.height / 2;
+    ctx.save();
+    ctx.shadowColor = "#ffd166";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#ffd166";
+    ctx.beginPath();
+    ctx.arc(cx, cy, rew.width / 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(cx - 2, cy - 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawObstacles() {
   for (const obs of obstacles) {
     ctx.save();
@@ -717,7 +802,6 @@ function drawObstacles() {
 
 function drawGuidedInstructions() {
   if (!isRunning) return;
-  const displayScore = Math.floor(score / 6);
   ctx.save();
   ctx.font = '600 14px "Segoe UI", sans-serif';
   ctx.textAlign = "center";
@@ -740,7 +824,7 @@ function drawGuidedInstructions() {
               ? "LEVEL 4: MULTIPLE HAZARDS & LIMITED LIVES — Move fast & smart!"
               : "LEVEL 4: UNSAFE PULSE — Hold still! Every life counts."
             : isSafePulse
-              ? `FINAL LEVEL 5: Reach ${FINAL_OBJECTIVE_SCORE} pts to win! (${displayScore}/${FINAL_OBJECTIVE_SCORE})`
+              ? `FINAL LEVEL 5: Reach ${FINAL_OBJECTIVE_SCORE} pts to win! (${totalScore}/${FINAL_OBJECTIVE_SCORE})`
               : "FINAL LEVEL 5: UNSAFE PULSE — Hold still! Rapid pulse active.";
 
   ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
@@ -756,6 +840,7 @@ function drawGuidedInstructions() {
 function render() {
   drawBackground();
   drawLevel2Elements();
+  drawRewards();
   drawObstacles();
   drawPlayer();
   drawPulseBorder();
