@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulse Runner</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-wrapper">
+    <header class="hud">
+      <div class="brand">PULSE RUNNER</div>
+      <div class="score-board">SCORE: <span id="score">0</span></div>
+    </header>
+
+    <div class="canvas-container">
+      <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+      <div id="overlay" class="overlay">
+        <h1 id="overlayTitle">PULSE RUNNER</h1>
+        <p id="overlaySubtitle">Press SPACE or Click Start to Run</p>
+        <button id="startBtn" type="button">START GAME</button>
+      </div>
+    </div>
+
+    <footer class="controls-hint">
+      Controls: <kbd>SPACE</kbd> / <kbd>↑</kbd> / Click to Jump
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

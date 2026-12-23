@@ -1,0 +1,123 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at top, #131b3a 0%, #070913 70%);
+  color: #e8f1ff;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.game-wrapper {
+  width: min(840px, 95vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  background: rgba(15, 23, 48, 0.85);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  border-radius: 10px;
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #00f0ff;
+}
+
+.score-board {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #ff4fd8;
+}
+
+.canvas-container {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid rgba(0, 240, 255, 0.35);
+  box-shadow: 0 0 30px rgba(0, 240, 255, 0.15);
+  background: #090d1c;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(7, 9, 19, 0.78);
+  backdrop-filter: blur(4px);
+  text-align: center;
+  padding: 20px;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay h1 {
+  font-size: 2.2rem;
+  letter-spacing: 3px;
+  color: #00f0ff;
+  text-shadow: 0 0 14px rgba(0, 240, 255, 0.6);
+}
+
+.overlay p {
+  color: #b7c6e6;
+  font-size: 1rem;
+}
+
+#startBtn {
+  margin-top: 6px;
+  padding: 12px 28px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: #070913;
+  background: linear-gradient(90deg, #00f0ff, #ff4fd8);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+#startBtn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.45);
+}
+
+.controls-hint {
+  text-align: center;
+  font-size: 0.9rem;
+  color: #8fa3c7;
+}
+
+kbd {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #17203f;
+  border: 1px solid #2c3b6b;
+  color: #e8f1ff;
+  font-size: 0.8rem;
+}
