@@ -25,6 +25,7 @@ const LEVEL_1_CONFIG = {
   unsafePulseFrames: 108, // ~1.8s at 60fps
   obstacleSpeed: 3.4,
   spawnInterval: 130,
+  energyDrainPerMove: 0.2,
   levelTimeSeconds: 45,
 };
 
@@ -160,7 +161,8 @@ function getLevelConfig() {
 }
 
 function updateLivesUI() {
-  livesDisplayEl.textContent = "♥".repeat(Math.max(0, lives));
+  const count = Math.max(0, lives);
+  livesDisplayEl.textContent = `${"♥".repeat(count)} (${count})`;
 }
 
 function updateTimerUI() {
@@ -557,19 +559,26 @@ function update() {
       }
     }
 
-    // Level 2 & 3: Strict energy limit — drains when moving
-    if (level >= 2 && (Math.abs(player.vx) > 0.2 || Math.abs(player.vy) > 0.2)) {
+    // Energy system: drains when moving, regenerates slowly when still
+    if (Math.abs(player.vx) > 0.2 || Math.abs(player.vy) > 0.2) {
       energy -= cfg.energyDrainPerMove;
       updateEnergyUI();
       if (energy <= 0) {
         triggerGameOver("Out of Energy! Use safe pulses carefully.");
         return;
       }
+    } else if (energy < 100) {
+      energy = Math.min(100, energy + 0.12);
+      updateEnergyUI();
     }
   } else {
-    // Unsafe window: player must remain still
+    // Unsafe window: player must remain still (energy recovers slightly)
     player.vx = 0;
     player.vy = 0;
+    if (energy < 100) {
+      energy = Math.min(100, energy + 0.12);
+      updateEnergyUI();
+    }
   }
 }
 
@@ -661,6 +670,9 @@ function drawBackground() {
 }
 
 function drawPlayer() {
+  if (invulnTimer > 0 && Math.floor(invulnTimer / 5) % 2 === 0) {
+    return; // Flash player during brief invulnerability
+  }
   const { x, y, width, height, isGrounded } = player;
   const runCycle = isRunning ? Math.sin(score * 0.35) : 0;
 
