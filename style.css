@@ -185,7 +185,19 @@ body {
   font-size: 1rem;
 }
 
-#startBtn {
+.overlay-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.overlay-actions button.hidden {
+  display: none;
+}
+
+#startBtn,
+#resumeBtn {
   margin-top: 6px;
   padding: 12px 28px;
   font-size: 1rem;
@@ -199,7 +211,8 @@ body {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-#startBtn:hover {
+#startBtn:hover,
+#resumeBtn:hover {
   transform: translateY(-2px);
   box-shadow: 0 0 20px rgba(0, 240, 255, 0.45);
 }

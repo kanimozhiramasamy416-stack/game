@@ -12,6 +12,9 @@ const energyBarEl = document.getElementById("energyBar");
 const livesDisplayEl = document.getElementById("livesDisplay");
 const timerDisplayEl = document.getElementById("timerDisplay");
 const muteBtn = document.getElementById("muteBtn");
+const pauseBtn = document.getElementById("pauseBtn");
+const restartBtn = document.getElementById("restartBtn");
+const resumeBtn = document.getElementById("resumeBtn");
 
 // Logical game dimensions (16:9)
 const LOGICAL_WIDTH = 800;
@@ -77,6 +80,7 @@ const LEVEL_5_SCORE_THRESHOLD = 720;
 const FINAL_OBJECTIVE_SCORE = 900;
 
 let isRunning = false;
+let isPaused = false;
 let level = 1;
 let lives = 3;
 let invulnTimer = 0;
@@ -441,29 +445,56 @@ function handlePlayerHit(reason) {
 
 function triggerGameOver(reason = "You hit a hazard!") {
   isRunning = false;
+  isPaused = false;
   stopBgMusic();
   playLoseSound();
   overlayTitle.textContent = "GAME OVER";
   overlaySubtitle.textContent = `${reason} Total Score: ${totalScore}`;
+  resumeBtn.classList.add("hidden");
   startBtn.textContent = "PLAY AGAIN";
   overlay.classList.remove("hidden");
 }
 
 function triggerVictory() {
   isRunning = false;
+  isPaused = false;
   stopBgMusic();
   playWinSound();
   addScore(200); // Final level completion bonus
   overlayTitle.textContent = "MISSION COMPLETE!";
   overlaySubtitle.textContent = `You conquered all 5 levels of Pulse Runner! Total Score: ${totalScore}`;
+  resumeBtn.classList.add("hidden");
   startBtn.textContent = "PLAY AGAIN";
   overlay.classList.remove("hidden");
+}
+
+function pauseGame() {
+  if (!isRunning || isPaused) return;
+  isPaused = true;
+  isRunning = false;
+  stopBgMusic();
+  overlayTitle.textContent = "PAUSED";
+  overlaySubtitle.textContent = "Take a breather. Click Resume to continue.";
+  resumeBtn.classList.remove("hidden");
+  startBtn.textContent = "RESTART";
+  overlay.classList.remove("hidden");
+}
+
+function resumeGame() {
+  if (!isPaused) return;
+  isPaused = false;
+  isRunning = true;
+  initAudio();
+  startBgMusic();
+  overlay.classList.add("hidden");
 }
 
 function startGame() {
   initAudio();
   resetGame();
+  isPaused = false;
   isRunning = true;
+  resumeBtn.classList.add("hidden");
   startBgMusic();
   overlay.classList.add("hidden");
   if (!animationId) {
@@ -1122,15 +1153,28 @@ function setKeyState(code, pressed) {
 }
 
 startBtn.addEventListener("click", startGame);
+resumeBtn.addEventListener("click", resumeGame);
+pauseBtn.addEventListener("click", () => {
+  if (isPaused) resumeGame();
+  else pauseGame();
+});
+restartBtn.addEventListener("click", startGame);
+
 canvas.addEventListener("mousedown", () => {
-  if (!isRunning) startGame();
+  if (!isRunning && !isPaused) startGame();
 });
 
 window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyP" || e.code === "Escape") {
+    e.preventDefault();
+    if (isPaused) resumeGame();
+    else if (isRunning) pauseGame();
+    return;
+  }
   const handled = setKeyState(e.code, true);
   if (handled) {
     e.preventDefault();
-    if (!isRunning && (e.code === "Space" || e.code === "ArrowUp")) {
+    if (!isRunning && !isPaused && (e.code === "Space" || e.code === "ArrowUp")) {
       startGame();
     }
   }

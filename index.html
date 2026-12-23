@@ -20,6 +20,8 @@
       <div id="livesDisplay" class="lives-display" title="Lives">♥♥♥</div>
       <div id="timerDisplay" class="timer-display">TIME: 45s</div>
       <div class="score-board">SCORE: <span id="score">0</span></div>
+      <button id="pauseBtn" class="mute-btn" type="button" title="Pause (P / Esc)">⏸</button>
+      <button id="restartBtn" class="mute-btn" type="button" title="Restart">↻</button>
       <button id="muteBtn" class="mute-btn" type="button" title="Toggle Sound">🔊</button>
     </header>
 
@@ -29,7 +31,10 @@
       <div id="overlay" class="overlay">
         <h1 id="overlayTitle">PULSE RUNNER</h1>
         <p id="overlaySubtitle">Press SPACE or Click Start to Run</p>
-        <button id="startBtn" type="button">START GAME</button>
+        <div class="overlay-actions">
+          <button id="resumeBtn" class="hidden" type="button">RESUME</button>
+          <button id="startBtn" type="button">START GAME</button>
+        </div>
       </div>
     </div>
 
