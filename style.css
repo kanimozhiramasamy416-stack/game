@@ -23,12 +23,15 @@ body {
 
 .hud {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px 12px;
   padding: 10px 16px;
-  background: rgba(15, 23, 48, 0.85);
-  border: 1px solid rgba(0, 240, 255, 0.25);
-  border-radius: 10px;
+  background: rgba(15, 23, 48, 0.88);
+  border: 1px solid rgba(0, 240, 255, 0.32);
+  border-radius: 12px;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.1);
 }
 
 .brand {
@@ -163,10 +166,22 @@ body {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  background: rgba(7, 9, 19, 0.78);
-  backdrop-filter: blur(4px);
+  background: rgba(7, 9, 19, 0.82);
+  backdrop-filter: blur(6px);
   text-align: center;
   padding: 20px;
+  animation: fadeIn 0.25s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .overlay.hidden {
@@ -230,4 +245,21 @@ kbd {
   border: 1px solid #2c3b6b;
   color: #e8f1ff;
   font-size: 0.8rem;
+}
+
+@media (max-width: 640px) {
+  .hud {
+    padding: 8px 10px;
+    justify-content: center;
+  }
+
+  .overlay h1 {
+    font-size: 1.5rem;
+  }
+
+  #startBtn,
+  #resumeBtn {
+    padding: 10px 20px;
+    font-size: 0.9rem;
+  }
 }

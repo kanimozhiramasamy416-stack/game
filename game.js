@@ -101,6 +101,8 @@ const obstacles = [];
 const rewards = [];
 let spawnTimer = 0;
 let rewardSpawnTimer = 0;
+let levelBannerText = "";
+let levelBannerTimer = 0;
 let envSwitch = null; // { x, y, size, active }
 let laserGate = null; // { x, y, width, height, active }
 
@@ -285,6 +287,11 @@ function updateEnergyUI() {
 function addScore(points) {
   totalScore += points;
   scoreEl.textContent = totalScore;
+}
+
+function showLevelBanner(text) {
+  levelBannerText = text;
+  levelBannerTimer = 120; // ~2s display
 }
 
 function resetGame() {
@@ -527,6 +534,7 @@ function update() {
     energy = 100;
     timeRemainingFrames = LEVEL_2_CONFIG.levelTimeSeconds * 60;
     addScore(100); // Level 1 completion bonus
+    showLevelBanner("LEVEL 1 COMPLETE! +100 BONUS — WELCOME TO LEVEL 2");
     updateEnergyUI();
     updateTimerUI();
     spawnLevel2SwitchAndGate();
@@ -536,6 +544,7 @@ function update() {
     energy = 100;
     timeRemainingFrames = LEVEL_3_CONFIG.levelTimeSeconds * 60;
     addScore(100); // Level 2 completion bonus
+    showLevelBanner("LEVEL 2 COMPLETE! +100 BONUS — WELCOME TO LEVEL 3");
     updateEnergyUI();
     updateTimerUI();
   } else if (level === 3 && totalScore >= LEVEL_4_SCORE_THRESHOLD) {
@@ -544,6 +553,7 @@ function update() {
     energy = 100;
     timeRemainingFrames = LEVEL_4_CONFIG.levelTimeSeconds * 60;
     addScore(100); // Level 3 completion bonus
+    showLevelBanner("LEVEL 3 COMPLETE! +100 BONUS — WELCOME TO LEVEL 4");
     updateEnergyUI();
     updateTimerUI();
   } else if (level === 4 && totalScore >= LEVEL_5_SCORE_THRESHOLD) {
@@ -552,6 +562,7 @@ function update() {
     energy = 100;
     timeRemainingFrames = LEVEL_5_CONFIG.levelTimeSeconds * 60;
     addScore(100); // Level 4 completion bonus
+    showLevelBanner("LEVEL 4 COMPLETE! +100 BONUS — FINAL LEVEL 5");
     updateEnergyUI();
     updateTimerUI();
   } else if (level === 5 && totalScore >= FINAL_OBJECTIVE_SCORE) {
@@ -562,6 +573,7 @@ function update() {
   if (invulnTimer > 0) invulnTimer -= 1;
   if (energyBoostTimer > 0) energyBoostTimer -= 1;
   if (moveSfxCooldown > 0) moveSfxCooldown -= 1;
+  if (levelBannerTimer > 0) levelBannerTimer -= 1;
 
   gridOffset = (gridOffset + 5) % 40;
 
@@ -1112,6 +1124,28 @@ function drawGuidedInstructions() {
   ctx.restore();
 }
 
+function drawLevelBanner() {
+  if (levelBannerTimer <= 0 || !levelBannerText) return;
+  const alpha = Math.min(1, levelBannerTimer / 25);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(7, 9, 19, 0.85)";
+  ctx.strokeStyle = "#4dff88";
+  ctx.shadowColor = "#4dff88";
+  ctx.shadowBlur = 16;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(LOGICAL_WIDTH / 2 - 250, 44, 500, 40, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#4dff88";
+  ctx.font = '700 15px "Segoe UI", sans-serif';
+  ctx.textAlign = "center";
+  ctx.fillText(levelBannerText, LOGICAL_WIDTH / 2, 69);
+  ctx.restore();
+}
+
 function render() {
   drawBackground();
   drawLevel2Elements();
@@ -1120,6 +1154,7 @@ function render() {
   drawPlayer();
   drawPulseBorder();
   drawGuidedInstructions();
+  drawLevelBanner();
 }
 
 function loop() {
