@@ -4,6 +4,7 @@ const ctx = canvas.getContext("2d");
 const overlay = document.getElementById("overlay");
 const startBtn = document.getElementById("startBtn");
 const scoreEl = document.getElementById("score");
+const pulseStatusEl = document.getElementById("pulseStatus");
 
 // Logical game dimensions (16:9)
 const LOGICAL_WIDTH = 800;
@@ -12,11 +13,15 @@ const GROUND_Y = LOGICAL_HEIGHT - 70;
 const MOVE_ACCEL = 0.85;
 const MAX_SPEED = 6.5;
 const FRICTION = 0.82;
+const SAFE_PULSE_FRAMES = 132;   // ~2.2s at 60fps
+const UNSAFE_PULSE_FRAMES = 84;  // ~1.4s at 60fps
 
 let isRunning = false;
 let score = 0;
 let gridOffset = 0;
 let animationId = null;
+let isSafePulse = true;
+let pulseTimer = 0;
 
 const keys = {
   left: false,
@@ -52,9 +57,22 @@ const player = {
   isGrounded: true,
 };
 
+function updatePulseUI() {
+  if (isSafePulse) {
+    pulseStatusEl.textContent = "PULSE: SAFE (MOVE)";
+    pulseStatusEl.className = "pulse-status safe";
+  } else {
+    pulseStatusEl.textContent = "PULSE: UNSAFE (HOLD STILL)";
+    pulseStatusEl.className = "pulse-status unsafe";
+  }
+}
+
 function resetGame() {
   score = 0;
   scoreEl.textContent = "0";
+  isSafePulse = true;
+  pulseTimer = 0;
+  updatePulseUI();
   player.x = 100;
   player.y = GROUND_Y - player.height;
   player.vx = 0;
@@ -79,31 +97,46 @@ function update() {
 
   gridOffset = (gridOffset + 5) % 40;
 
-  // Horizontal movement
-  if (keys.left) player.vx -= MOVE_ACCEL;
-  if (keys.right) player.vx += MOVE_ACCEL;
-  if (!keys.left && !keys.right) player.vx *= FRICTION;
+  // Cycle between safe and unsafe pulse windows
+  pulseTimer += 1;
+  const currentLimit = isSafePulse ? SAFE_PULSE_FRAMES : UNSAFE_PULSE_FRAMES;
+  if (pulseTimer >= currentLimit) {
+    isSafePulse = !isSafePulse;
+    pulseTimer = 0;
+    updatePulseUI();
+  }
 
-  // Vertical movement
-  if (keys.up) player.vy -= MOVE_ACCEL;
-  if (keys.down) player.vy += MOVE_ACCEL;
-  if (!keys.up && !keys.down) player.vy *= FRICTION;
+  if (isSafePulse) {
+    // Horizontal movement
+    if (keys.left) player.vx -= MOVE_ACCEL;
+    if (keys.right) player.vx += MOVE_ACCEL;
+    if (!keys.left && !keys.right) player.vx *= FRICTION;
 
-  // Clamp speed
-  player.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, player.vx));
-  player.vy = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, player.vy));
+    // Vertical movement
+    if (keys.up) player.vy -= MOVE_ACCEL;
+    if (keys.down) player.vy += MOVE_ACCEL;
+    if (!keys.up && !keys.down) player.vy *= FRICTION;
 
-  // Snap tiny velocities to 0
-  if (Math.abs(player.vx) < 0.05) player.vx = 0;
-  if (Math.abs(player.vy) < 0.05) player.vy = 0;
+    // Clamp speed
+    player.vx = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, player.vx));
+    player.vy = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, player.vy));
 
-  player.x += player.vx;
-  player.y += player.vy;
+    // Snap tiny velocities to 0
+    if (Math.abs(player.vx) < 0.05) player.vx = 0;
+    if (Math.abs(player.vy) < 0.05) player.vy = 0;
 
-  // Keep player within playfield bounds
-  player.x = Math.max(0, Math.min(LOGICAL_WIDTH - player.width, player.x));
-  player.y = Math.max(0, Math.min(GROUND_Y - player.height, player.y));
-  player.isGrounded = player.y >= GROUND_Y - player.height - 1;
+    player.x += player.vx;
+    player.y += player.vy;
+
+    // Keep player within playfield bounds
+    player.x = Math.max(0, Math.min(LOGICAL_WIDTH - player.width, player.x));
+    player.y = Math.max(0, Math.min(GROUND_Y - player.height, player.y));
+    player.isGrounded = player.y >= GROUND_Y - player.height - 1;
+  } else {
+    // Unsafe window: player must remain still
+    player.vx = 0;
+    player.vy = 0;
+  }
 }
 
 function drawBackground() {
@@ -234,9 +267,21 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawPulseBorder() {
+  if (!isRunning) return;
+  ctx.save();
+  ctx.strokeStyle = isSafePulse
+    ? "rgba(0, 240, 255, 0.35)"
+    : "rgba(255, 42, 109, 0.75)";
+  ctx.lineWidth = isSafePulse ? 4 : 8;
+  ctx.strokeRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+  ctx.restore();
+}
+
 function render() {
   drawBackground();
   drawPlayer();
+  drawPulseBorder();
 }
 
 function loop() {

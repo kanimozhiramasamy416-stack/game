@@ -43,6 +43,27 @@ body {
   color: #ff4fd8;
 }
 
+.pulse-status {
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 1.5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pulse-status.safe {
+  color: #070913;
+  background: #00f0ff;
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.55);
+}
+
+.pulse-status.unsafe {
+  color: #fff;
+  background: #ff2a6d;
+  box-shadow: 0 0 14px rgba(255, 42, 109, 0.65);
+}
+
 .canvas-container {
   position: relative;
   border-radius: 12px;
