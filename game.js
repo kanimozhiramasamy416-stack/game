@@ -36,9 +36,9 @@ function resizeCanvas() {
 
 const player = {
   x: 100,
-  y: GROUND_Y - 44,
-  width: 36,
-  height: 44,
+  y: GROUND_Y - 48,
+  width: 40,
+  height: 48,
   vy: 0,
   isGrounded: true,
 };
@@ -150,16 +150,71 @@ function drawBackground() {
 }
 
 function drawPlayer() {
+  const { x, y, width, height, isGrounded } = player;
+  const runCycle = isRunning ? Math.sin(score * 0.35) : 0;
+
   ctx.save();
+
+  // Energy trail behind the runner
+  if (isRunning) {
+    const trailGrad = ctx.createLinearGradient(x - 28, y, x, y);
+    trailGrad.addColorStop(0, "rgba(0, 240, 255, 0)");
+    trailGrad.addColorStop(1, "rgba(0, 240, 255, 0.45)");
+    ctx.fillStyle = trailGrad;
+    ctx.fillRect(x - 28, y + 14, 28, 18);
+  }
+
+  // Outer neon glow
   ctx.shadowColor = "#ff4fd8";
   ctx.shadowBlur = 14;
-  ctx.fillStyle = "#ff4fd8";
-  ctx.fillRect(player.x, player.y, player.width, player.height);
-  ctx.restore();
 
-  // Visor detail
+  // Cyber-armor torso
+  const bodyGrad = ctx.createLinearGradient(x, y + 14, x, y + height - 10);
+  bodyGrad.addColorStop(0, "#ff4fd8");
+  bodyGrad.addColorStop(1, "#7b2cbf");
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.roundRect(x + 6, y + 14, width - 12, height - 24, 6);
+  ctx.fill();
+
+  // Pulse core on chest
   ctx.fillStyle = "#00f0ff";
-  ctx.fillRect(player.x + 20, player.y + 10, 12, 8);
+  ctx.beginPath();
+  ctx.arc(x + width / 2 + 2, y + 25, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sleek helmet / head
+  ctx.fillStyle = "#1b264f";
+  ctx.beginPath();
+  ctx.roundRect(x + 8, y, width - 14, 16, 6);
+  ctx.fill();
+
+  // Glowing cyan visor
+  ctx.shadowColor = "#00f0ff";
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = "#00f0ff";
+  ctx.beginPath();
+  ctx.roundRect(x + 18, y + 4, 15, 6, 3);
+  ctx.fill();
+
+  // Animated legs or jump thrusters
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = "#ff4fd8";
+  if (isGrounded) {
+    const leftLegY = y + height - 12 + runCycle * 4;
+    const rightLegY = y + height - 12 - runCycle * 4;
+    ctx.fillRect(x + 10, leftLegY, 7, 12);
+    ctx.fillRect(x + width - 17, rightLegY, 7, 12);
+  } else {
+    // Tucked legs + hover thruster glow while jumping
+    ctx.fillRect(x + 10, y + height - 14, 7, 10);
+    ctx.fillRect(x + width - 17, y + height - 14, 7, 10);
+    ctx.fillStyle = "#00f0ff";
+    ctx.fillRect(x + 11, y + height - 4, 5, 6);
+    ctx.fillRect(x + width - 16, y + height - 4, 5, 6);
+  }
+
+  ctx.restore();
 }
 
 function render() {
