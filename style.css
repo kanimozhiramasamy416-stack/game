@@ -35,6 +35,19 @@ body {
   font-weight: 700;
   letter-spacing: 2px;
   color: #00f0ff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.level-badge {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 240, 255, 0.15);
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  color: #e8f1ff;
+  letter-spacing: 1px;
 }
 
 .score-board {

@@ -15,8 +15,11 @@ const GROUND_Y = LOGICAL_HEIGHT - 70;
 const MOVE_ACCEL = 0.85;
 const MAX_SPEED = 6.5;
 const FRICTION = 0.82;
-const SAFE_PULSE_FRAMES = 132;   // ~2.2s at 60fps
-const UNSAFE_PULSE_FRAMES = 84;  // ~1.4s at 60fps
+// Level 1: Beginner-friendly slow pulse timing
+const SAFE_PULSE_FRAMES = 180;   // ~3.0s at 60fps
+const UNSAFE_PULSE_FRAMES = 108; // ~1.8s at 60fps
+const LEVEL_1_OBSTACLE_SPEED = 3.4;
+const LEVEL_1_SPAWN_INTERVAL = 130;
 
 let isRunning = false;
 let score = 0;
@@ -102,20 +105,17 @@ function resetGame() {
 }
 
 function spawnObstacle() {
-  const height = 36 + Math.floor(Math.random() * 44);
-  const width = 26 + Math.floor(Math.random() * 14);
-  // Spawn either on the ground or floating in mid-air
-  const isAerial = Math.random() > 0.55;
-  const y = isAerial
-    ? 60 + Math.floor(Math.random() * (GROUND_Y - height - 110))
-    : GROUND_Y - height;
+  // Level 1: Simple, low-profile ground obstacles
+  const height = 32 + Math.floor(Math.random() * 18);
+  const width = 26 + Math.floor(Math.random() * 10);
+  const y = GROUND_Y - height;
 
   obstacles.push({
     x: LOGICAL_WIDTH + 20,
     y,
     width,
     height,
-    speed: 4.5,
+    speed: LEVEL_1_OBSTACLE_SPEED,
   });
 }
 
@@ -184,7 +184,7 @@ function update() {
 
   // Spawn and move obstacles
   spawnTimer += 1;
-  if (spawnTimer >= 95) {
+  if (spawnTimer >= LEVEL_1_SPAWN_INTERVAL) {
     spawnObstacle();
     spawnTimer = 0;
   }
@@ -442,11 +442,32 @@ function drawObstacles() {
   }
 }
 
+function drawGuidedInstructions() {
+  if (!isRunning) return;
+  ctx.save();
+  ctx.font = '600 14px "Segoe UI", sans-serif';
+  ctx.textAlign = "center";
+
+  const tip = isSafePulse
+    ? "LEVEL 1 TIP: SAFE PULSE — Move with Arrow Keys / WASD to dodge obstacles!"
+    : "LEVEL 1 TIP: UNSAFE PULSE — Hold still until the cyan pulse returns!";
+
+  ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
+  ctx.beginPath();
+  ctx.roundRect(LOGICAL_WIDTH / 2 - 260, LOGICAL_HEIGHT - 44, 520, 28, 14);
+  ctx.fill();
+
+  ctx.fillStyle = isSafePulse ? "#00f0ff" : "#ff9eb5";
+  ctx.fillText(tip, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 25);
+  ctx.restore();
+}
+
 function render() {
   drawBackground();
   drawObstacles();
   drawPlayer();
   drawPulseBorder();
+  drawGuidedInstructions();
 }
 
 function loop() {
