@@ -80,6 +80,8 @@ let level = 1;
 let lives = 3;
 let invulnTimer = 0;
 let energy = 100;
+let energyBoostTimer = 0;
+let hasShield = false;
 let timeRemainingFrames = LEVEL_1_CONFIG.levelTimeSeconds * 60;
 let score = 0; // Frame counter used for animations
 let totalScore = 0;
@@ -194,6 +196,8 @@ function resetGame() {
   lives = 3;
   invulnTimer = 0;
   energy = 100;
+  energyBoostTimer = 0;
+  hasShield = false;
   timeRemainingFrames = LEVEL_1_CONFIG.levelTimeSeconds * 60;
   score = 0;
   totalScore = 0;
@@ -280,15 +284,21 @@ function spawnObstacle() {
 }
 
 function spawnReward() {
-  const size = 20;
+  const size = 22;
   const y = 60 + Math.floor(Math.random() * (GROUND_Y - size - 80));
+  const roll = Math.random();
+  let type = "orb";
+  if (roll > 0.78) type = "shield";
+  else if (roll > 0.52) type = "energyBoost";
+
   rewards.push({
     x: LOGICAL_WIDTH + 20,
     y,
     width: size,
     height: size,
     speed: 3.2,
-    points: 25,
+    type,
+    points: type === "orb" ? 25 : 40,
   });
 }
 
@@ -323,6 +333,11 @@ function checkCollision(a, b) {
 
 function handlePlayerHit(reason) {
   if (invulnTimer > 0) return;
+  if (hasShield) {
+    hasShield = false;
+    invulnTimer = 45;
+    return;
+  }
   lives -= 1;
   updateLivesUI();
   if (lives <= 0) {
@@ -416,6 +431,7 @@ function update() {
   }
 
   if (invulnTimer > 0) invulnTimer -= 1;
+  if (energyBoostTimer > 0) energyBoostTimer -= 1;
 
   gridOffset = (gridOffset + 5) % 40;
 
@@ -460,7 +476,13 @@ function update() {
 
     if (checkCollision(player, rew)) {
       addScore(rew.points);
-      if (level >= 2) {
+      if (rew.type === "energyBoost") {
+        energyBoostTimer = 300; // ~5s of zero energy drain
+        energy = Math.min(100, energy + 35);
+        updateEnergyUI();
+      } else if (rew.type === "shield") {
+        hasShield = true;
+      } else {
         energy = Math.min(100, energy + 10);
         updateEnergyUI();
       }
@@ -559,13 +581,15 @@ function update() {
       }
     }
 
-    // Energy system: drains when moving, regenerates slowly when still
+    // Energy system: drains when moving (unless Energy Boost is active), regenerates slowly when still
     if (Math.abs(player.vx) > 0.2 || Math.abs(player.vy) > 0.2) {
-      energy -= cfg.energyDrainPerMove;
-      updateEnergyUI();
-      if (energy <= 0) {
-        triggerGameOver("Out of Energy! Use safe pulses carefully.");
-        return;
+      if (energyBoostTimer <= 0) {
+        energy -= cfg.energyDrainPerMove;
+        updateEnergyUI();
+        if (energy <= 0) {
+          triggerGameOver("Out of Energy! Use safe pulses carefully.");
+          return;
+        }
       }
     } else if (energy < 100) {
       energy = Math.min(100, energy + 0.12);
@@ -666,6 +690,17 @@ function drawBackground() {
   ctx.moveTo(0, GROUND_Y);
   ctx.lineTo(LOGICAL_WIDTH, GROUND_Y);
   ctx.stroke();
+  // Active Shield ring around player
+  if (hasShield) {
+    ctx.strokeStyle = "#00f0ff";
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x + width / 2, y + height / 2, Math.max(width, height) * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   ctx.restore();
 }
 
@@ -737,6 +772,17 @@ function drawPlayer() {
     ctx.fillRect(x + width - 16, y + height - 4, 5, 6);
   }
 
+  // Active Shield ring around player
+  if (hasShield) {
+    ctx.strokeStyle = "#00f0ff";
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x + width / 2, y + height / 2, Math.max(width, height) * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   ctx.restore();
 }
 
@@ -806,6 +852,17 @@ function drawPulseBorder() {
   ctx.shadowColor = isSafePulse ? "#00f0ff" : "#ff2a6d";
   ctx.shadowBlur = 10;
   ctx.fillRect(barX, barY, barWidth * progress, barHeight);
+  // Active Shield ring around player
+  if (hasShield) {
+    ctx.strokeStyle = "#00f0ff";
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x + width / 2, y + height / 2, Math.max(width, height) * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   ctx.restore();
 }
 
@@ -814,17 +871,42 @@ function drawRewards() {
     const cx = rew.x + rew.width / 2;
     const cy = rew.y + rew.height / 2;
     ctx.save();
-    ctx.shadowColor = "#ffd166";
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = "#ffd166";
-    ctx.beginPath();
-    ctx.arc(cx, cy, rew.width / 2, 0, Math.PI * 2);
-    ctx.fill();
 
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(cx - 2, cy - 2, 3, 0, Math.PI * 2);
-    ctx.fill();
+    if (rew.type === "energyBoost") {
+      ctx.shadowColor = "#4dff88";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = "#4dff88";
+      ctx.beginPath();
+      ctx.arc(cx, cy, rew.width / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#070913";
+      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText("E", cx, cy + 4);
+    } else if (rew.type === "shield") {
+      ctx.shadowColor = "#00f0ff";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = "#00f0ff";
+      ctx.beginPath();
+      ctx.arc(cx, cy, rew.width / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#070913";
+      ctx.font = '700 11px "Segoe UI", sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText("S", cx, cy + 4);
+    } else {
+      ctx.shadowColor = "#ffd166";
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.arc(cx, cy, rew.width / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx - 2, cy - 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.restore();
   }
 }
@@ -883,6 +965,17 @@ function drawGuidedInstructions() {
 
   ctx.fillStyle = isSafePulse ? "#00f0ff" : "#ff9eb5";
   ctx.fillText(tip, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT - 25);
+  // Active Shield ring around player
+  if (hasShield) {
+    ctx.strokeStyle = "#00f0ff";
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x + width / 2, y + height / 2, Math.max(width, height) * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   ctx.restore();
 }
 
