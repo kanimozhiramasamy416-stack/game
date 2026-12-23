@@ -7,6 +7,8 @@ const overlaySubtitle = document.getElementById("overlaySubtitle");
 const startBtn = document.getElementById("startBtn");
 const scoreEl = document.getElementById("score");
 const pulseStatusEl = document.getElementById("pulseStatus");
+const levelBadgeEl = document.getElementById("levelBadge");
+const energyBarEl = document.getElementById("energyBar");
 
 // Logical game dimensions (16:9)
 const LOGICAL_WIDTH = 800;
@@ -16,12 +18,27 @@ const MOVE_ACCEL = 0.85;
 const MAX_SPEED = 6.5;
 const FRICTION = 0.82;
 // Level 1: Beginner-friendly slow pulse timing
-const SAFE_PULSE_FRAMES = 180;   // ~3.0s at 60fps
-const UNSAFE_PULSE_FRAMES = 108; // ~1.8s at 60fps
-const LEVEL_1_OBSTACLE_SPEED = 3.4;
-const LEVEL_1_SPAWN_INTERVAL = 130;
+const LEVEL_1_CONFIG = {
+  safePulseFrames: 180,   // ~3.0s at 60fps
+  unsafePulseFrames: 108, // ~1.8s at 60fps
+  obstacleSpeed: 3.4,
+  spawnInterval: 130,
+};
+
+// Level 2: Faster pulse, environmental switches, strict energy limit
+const LEVEL_2_CONFIG = {
+  safePulseFrames: 132,   // ~2.2s at 60fps
+  unsafePulseFrames: 90,  // ~1.5s at 60fps
+  obstacleSpeed: 4.6,
+  spawnInterval: 95,
+  energyDrainPerMove: 0.45,
+};
+
+const LEVEL_2_SCORE_THRESHOLD = 150;
 
 let isRunning = false;
+let level = 1;
+let energy = 100;
 let score = 0;
 let gridOffset = 0;
 let animationId = null;
@@ -31,6 +48,8 @@ let pulseBlend = 0; // 0 = safe, 1 = unsafe (smoothly interpolated)
 const pulseRings = [];
 const obstacles = [];
 let spawnTimer = 0;
+let envSwitch = null; // { x, y, size, active }
+let laserGate = null; // { x, y, width, height, active }
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -87,16 +106,35 @@ function updatePulseUI() {
   }
 }
 
+function getLevelConfig() {
+  return level === 1 ? LEVEL_1_CONFIG : LEVEL_2_CONFIG;
+}
+
+function updateEnergyUI() {
+  const clamped = Math.max(0, Math.min(100, energy));
+  energyBarEl.style.width = `${clamped}%`;
+  energyBarEl.style.background =
+    clamped > 30
+      ? "linear-gradient(90deg, #00f0ff, #4dff88)"
+      : "linear-gradient(90deg, #ff2a6d, #ff9e00)";
+}
+
 function resetGame() {
+  level = 1;
+  energy = 100;
   score = 0;
   scoreEl.textContent = "0";
+  levelBadgeEl.textContent = "LVL 1";
   isSafePulse = true;
   pulseTimer = 0;
   pulseBlend = 0;
   pulseRings.length = 0;
   obstacles.length = 0;
   spawnTimer = 0;
+  envSwitch = null;
+  laserGate = null;
   updatePulseUI();
+  updateEnergyUI();
   player.x = 100;
   player.y = GROUND_Y - player.height;
   player.vx = 0;
@@ -105,18 +143,55 @@ function resetGame() {
 }
 
 function spawnObstacle() {
-  // Level 1: Simple, low-profile ground obstacles
-  const height = 32 + Math.floor(Math.random() * 18);
-  const width = 26 + Math.floor(Math.random() * 10);
-  const y = GROUND_Y - height;
+  const cfg = getLevelConfig();
+  if (level === 1) {
+    // Level 1: Simple, low-profile ground obstacles
+    const height = 32 + Math.floor(Math.random() * 18);
+    const width = 26 + Math.floor(Math.random() * 10);
+    obstacles.push({
+      x: LOGICAL_WIDTH + 20,
+      y: GROUND_Y - height,
+      width,
+      height,
+      speed: cfg.obstacleSpeed,
+    });
+    return;
+  }
+
+  // Level 2: Mix of ground and aerial obstacles
+  const height = 36 + Math.floor(Math.random() * 38);
+  const width = 28 + Math.floor(Math.random() * 14);
+  const isAerial = Math.random() > 0.5;
+  const y = isAerial
+    ? 70 + Math.floor(Math.random() * (GROUND_Y - height - 110))
+    : GROUND_Y - height;
 
   obstacles.push({
     x: LOGICAL_WIDTH + 20,
     y,
     width,
     height,
-    speed: LEVEL_1_OBSTACLE_SPEED,
+    speed: cfg.obstacleSpeed,
   });
+}
+
+function spawnLevel2SwitchAndGate() {
+  if (envSwitch || laserGate) return;
+  envSwitch = {
+    x: 240 + Math.floor(Math.random() * 220),
+    y: 120 + Math.floor(Math.random() * (GROUND_Y - 190)),
+    width: 26,
+    height: 26,
+    active: false,
+  };
+  laserGate = {
+    x: LOGICAL_WIDTH + 40,
+    y: 0,
+    width: 18,
+    height: GROUND_Y,
+    active: true,
+    speed: 2.2,
+  };
 }
 
 function checkCollision(a, b) {
@@ -129,11 +204,11 @@ function checkCollision(a, b) {
   );
 }
 
-function triggerGameOver() {
+function triggerGameOver(reason = "You hit a hazard!") {
   isRunning = false;
   const finalScore = Math.floor(score / 6);
   overlayTitle.textContent = "GAME OVER";
-  overlaySubtitle.textContent = `You hit a hazard! Final Score: ${finalScore}`;
+  overlaySubtitle.textContent = `${reason} Final Score: ${finalScore}`;
   startBtn.textContent = "PLAY AGAIN";
   overlay.classList.remove("hidden");
 }
@@ -151,13 +226,24 @@ function update() {
   if (!isRunning) return;
 
   score += 1;
-  scoreEl.textContent = Math.floor(score / 6);
+  const displayScore = Math.floor(score / 6);
+  scoreEl.textContent = displayScore;
+
+  // Advance to Level 2 when reaching threshold
+  if (level === 1 && displayScore >= LEVEL_2_SCORE_THRESHOLD) {
+    level = 2;
+    levelBadgeEl.textContent = "LVL 2";
+    energy = 100;
+    updateEnergyUI();
+    spawnLevel2SwitchAndGate();
+  }
 
   gridOffset = (gridOffset + 5) % 40;
 
   // Cycle between safe and unsafe pulse windows
+  const cfg = getLevelConfig();
   pulseTimer += 1;
-  const currentLimit = isSafePulse ? SAFE_PULSE_FRAMES : UNSAFE_PULSE_FRAMES;
+  const currentLimit = isSafePulse ? cfg.safePulseFrames : cfg.unsafePulseFrames;
   if (pulseTimer >= currentLimit) {
     isSafePulse = !isSafePulse;
     pulseTimer = 0;
@@ -184,9 +270,33 @@ function update() {
 
   // Spawn and move obstacles
   spawnTimer += 1;
-  if (spawnTimer >= LEVEL_1_SPAWN_INTERVAL) {
+  if (spawnTimer >= cfg.spawnInterval) {
     spawnObstacle();
     spawnTimer = 0;
+  }
+
+  // Level 2: Environmental switch & laser gate logic
+  if (level === 2) {
+    if (!envSwitch && !laserGate && Math.random() < 0.015) {
+      spawnLevel2SwitchAndGate();
+    }
+    if (envSwitch && !envSwitch.active && checkCollision(player, envSwitch)) {
+      envSwitch.active = true;
+      if (laserGate) laserGate.active = false;
+      energy = Math.min(100, energy + 25);
+      updateEnergyUI();
+    }
+    if (laserGate) {
+      laserGate.x -= laserGate.speed;
+      if (laserGate.active && checkCollision(player, laserGate)) {
+        triggerGameOver("Blocked by Laser Gate! Hit the cyan switch first.");
+        return;
+      }
+      if (laserGate.x + laserGate.width < -20) {
+        laserGate = null;
+        envSwitch = null;
+      }
+    }
   }
 
   for (let i = obstacles.length - 1; i >= 0; i--) {
@@ -229,6 +339,16 @@ function update() {
     player.x = Math.max(0, Math.min(LOGICAL_WIDTH - player.width, player.x));
     player.y = Math.max(0, Math.min(GROUND_Y - player.height, player.y));
     player.isGrounded = player.y >= GROUND_Y - player.height - 1;
+
+    // Level 2: Strict energy limit — drains when moving
+    if (level === 2 && (Math.abs(player.vx) > 0.2 || Math.abs(player.vy) > 0.2)) {
+      energy -= cfg.energyDrainPerMove;
+      updateEnergyUI();
+      if (energy <= 0) {
+        triggerGameOver("Out of Energy! Use safe pulses carefully.");
+        return;
+      }
+    }
   } else {
     // Unsafe window: player must remain still
     player.vx = 0;
@@ -391,9 +511,47 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawLevel2Elements() {
+  if (level !== 2) return;
+
+  // Environmental Switch
+  if (envSwitch) {
+    ctx.save();
+    ctx.shadowColor = envSwitch.active ? "#4dff88" : "#00f0ff";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = envSwitch.active ? "#4dff88" : "#00f0ff";
+    ctx.beginPath();
+    ctx.roundRect(envSwitch.x, envSwitch.y, envSwitch.width, envSwitch.height, 6);
+    ctx.fill();
+
+    ctx.fillStyle = "#070913";
+    ctx.font = '700 10px "Segoe UI", sans-serif';
+    ctx.textAlign = "center";
+    ctx.fillText(
+      envSwitch.active ? "ON" : "SW",
+      envSwitch.x + envSwitch.width / 2,
+      envSwitch.y + envSwitch.height / 2 + 4
+    );
+    ctx.restore();
+  }
+
+  // Laser Gate
+  if (laserGate && laserGate.active) {
+    ctx.save();
+    ctx.shadowColor = "#ff2a6d";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = "rgba(255, 42, 109, 0.85)";
+    ctx.fillRect(laserGate.x, laserGate.y, laserGate.width, laserGate.height);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(laserGate.x + 6, laserGate.y, 4, laserGate.height);
+    ctx.restore();
+  }
+}
+
 function drawPulseBorder() {
   if (!isRunning) return;
-  const currentLimit = isSafePulse ? SAFE_PULSE_FRAMES : UNSAFE_PULSE_FRAMES;
+  const cfg = getLevelConfig();
+  const currentLimit = isSafePulse ? cfg.safePulseFrames : cfg.unsafePulseFrames;
   const progress = Math.max(0, 1 - pulseTimer / currentLimit);
   const pulseGlow = 0.5 + 0.5 * Math.sin(score * 0.15);
 
@@ -448,9 +606,14 @@ function drawGuidedInstructions() {
   ctx.font = '600 14px "Segoe UI", sans-serif';
   ctx.textAlign = "center";
 
-  const tip = isSafePulse
-    ? "LEVEL 1 TIP: SAFE PULSE — Move with Arrow Keys / WASD to dodge obstacles!"
-    : "LEVEL 1 TIP: UNSAFE PULSE — Hold still until the cyan pulse returns!";
+  const tip =
+    level === 1
+      ? isSafePulse
+        ? "LEVEL 1 TIP: SAFE PULSE — Move with Arrow Keys / WASD to dodge obstacles!"
+        : "LEVEL 1 TIP: UNSAFE PULSE — Hold still until the cyan pulse returns!"
+      : isSafePulse
+        ? "LEVEL 2: Conserve ENERGY! Hit cyan SW switches to disable Laser Gates (+25 Energy)."
+        : "LEVEL 2: UNSAFE PULSE — Hold still! Energy is precious.";
 
   ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
   ctx.beginPath();
@@ -464,6 +627,7 @@ function drawGuidedInstructions() {
 
 function render() {
   drawBackground();
+  drawLevel2Elements();
   drawObstacles();
   drawPlayer();
   drawPulseBorder();
