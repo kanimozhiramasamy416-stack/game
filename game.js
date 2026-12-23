@@ -34,7 +34,17 @@ const LEVEL_2_CONFIG = {
   energyDrainPerMove: 0.45,
 };
 
+// Level 3: Moving obstacles, faster pulse intervals, intense patterns
+const LEVEL_3_CONFIG = {
+  safePulseFrames: 96,    // ~1.6s at 60fps
+  unsafePulseFrames: 72,  // ~1.2s at 60fps
+  obstacleSpeed: 5.6,
+  spawnInterval: 72,
+  energyDrainPerMove: 0.55,
+};
+
 const LEVEL_2_SCORE_THRESHOLD = 150;
+const LEVEL_3_SCORE_THRESHOLD = 320;
 
 let isRunning = false;
 let level = 1;
@@ -107,7 +117,9 @@ function updatePulseUI() {
 }
 
 function getLevelConfig() {
-  return level === 1 ? LEVEL_1_CONFIG : LEVEL_2_CONFIG;
+  if (level === 1) return LEVEL_1_CONFIG;
+  if (level === 2) return LEVEL_2_CONFIG;
+  return LEVEL_3_CONFIG;
 }
 
 function updateEnergyUI() {
@@ -158,20 +170,24 @@ function spawnObstacle() {
     return;
   }
 
-  // Level 2: Mix of ground and aerial obstacles
+  // Level 2 & 3: Mix of ground, aerial, and (in Level 3) oscillating moving obstacles
   const height = 36 + Math.floor(Math.random() * 38);
   const width = 28 + Math.floor(Math.random() * 14);
-  const isAerial = Math.random() > 0.5;
-  const y = isAerial
+  const isAerial = level === 3 || Math.random() > 0.5;
+  const baseY = isAerial
     ? 70 + Math.floor(Math.random() * (GROUND_Y - height - 110))
     : GROUND_Y - height;
 
   obstacles.push({
     x: LOGICAL_WIDTH + 20,
-    y,
+    y: baseY,
+    baseY,
     width,
     height,
     speed: cfg.obstacleSpeed,
+    oscillateAmp: level === 3 ? 35 + Math.random() * 35 : 0,
+    oscillateFreq: level === 3 ? 0.05 + Math.random() * 0.04 : 0,
+    age: 0,
   });
 }
 
@@ -229,13 +245,18 @@ function update() {
   const displayScore = Math.floor(score / 6);
   scoreEl.textContent = displayScore;
 
-  // Advance to Level 2 when reaching threshold
+  // Advance to Level 2 or Level 3 when reaching score thresholds
   if (level === 1 && displayScore >= LEVEL_2_SCORE_THRESHOLD) {
     level = 2;
     levelBadgeEl.textContent = "LVL 2";
     energy = 100;
     updateEnergyUI();
     spawnLevel2SwitchAndGate();
+  } else if (level === 2 && displayScore >= LEVEL_3_SCORE_THRESHOLD) {
+    level = 3;
+    levelBadgeEl.textContent = "LVL 3";
+    energy = 100;
+    updateEnergyUI();
   }
 
   gridOffset = (gridOffset + 5) % 40;
@@ -302,6 +323,11 @@ function update() {
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const obs = obstacles[i];
     obs.x -= obs.speed;
+    if (obs.oscillateAmp) {
+      obs.age += 1;
+      obs.y = obs.baseY + Math.sin(obs.age * obs.oscillateFreq) * obs.oscillateAmp;
+      obs.y = Math.max(20, Math.min(GROUND_Y - obs.height, obs.y));
+    }
 
     if (checkCollision(player, obs)) {
       triggerGameOver();
@@ -340,8 +366,8 @@ function update() {
     player.y = Math.max(0, Math.min(GROUND_Y - player.height, player.y));
     player.isGrounded = player.y >= GROUND_Y - player.height - 1;
 
-    // Level 2: Strict energy limit — drains when moving
-    if (level === 2 && (Math.abs(player.vx) > 0.2 || Math.abs(player.vy) > 0.2)) {
+    // Level 2 & 3: Strict energy limit — drains when moving
+    if (level >= 2 && (Math.abs(player.vx) > 0.2 || Math.abs(player.vy) > 0.2)) {
       energy -= cfg.energyDrainPerMove;
       updateEnergyUI();
       if (energy <= 0) {
@@ -611,9 +637,13 @@ function drawGuidedInstructions() {
       ? isSafePulse
         ? "LEVEL 1 TIP: SAFE PULSE — Move with Arrow Keys / WASD to dodge obstacles!"
         : "LEVEL 1 TIP: UNSAFE PULSE — Hold still until the cyan pulse returns!"
-      : isSafePulse
-        ? "LEVEL 2: Conserve ENERGY! Hit cyan SW switches to disable Laser Gates (+25 Energy)."
-        : "LEVEL 2: UNSAFE PULSE — Hold still! Energy is precious.";
+      : level === 2
+        ? isSafePulse
+          ? "LEVEL 2: Conserve ENERGY! Hit cyan SW switches to disable Laser Gates (+25 Energy)."
+          : "LEVEL 2: UNSAFE PULSE — Hold still! Energy is precious."
+        : isSafePulse
+          ? "LEVEL 3: FAST PULSE & MOVING HAZARDS — Thread the needle!"
+          : "LEVEL 3: UNSAFE PULSE — Freeze! Watch the oscillating hazards.";
 
   ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
   ctx.beginPath();
