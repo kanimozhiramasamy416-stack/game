@@ -2,6 +2,8 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
 const overlay = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlaySubtitle = document.getElementById("overlaySubtitle");
 const startBtn = document.getElementById("startBtn");
 const scoreEl = document.getElementById("score");
 const pulseStatusEl = document.getElementById("pulseStatus");
@@ -24,6 +26,8 @@ let isSafePulse = true;
 let pulseTimer = 0;
 let pulseBlend = 0; // 0 = safe, 1 = unsafe (smoothly interpolated)
 const pulseRings = [];
+const obstacles = [];
+let spawnTimer = 0;
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -87,12 +91,51 @@ function resetGame() {
   pulseTimer = 0;
   pulseBlend = 0;
   pulseRings.length = 0;
+  obstacles.length = 0;
+  spawnTimer = 0;
   updatePulseUI();
   player.x = 100;
   player.y = GROUND_Y - player.height;
   player.vx = 0;
   player.vy = 0;
   player.isGrounded = true;
+}
+
+function spawnObstacle() {
+  const height = 36 + Math.floor(Math.random() * 44);
+  const width = 26 + Math.floor(Math.random() * 14);
+  // Spawn either on the ground or floating in mid-air
+  const isAerial = Math.random() > 0.55;
+  const y = isAerial
+    ? 60 + Math.floor(Math.random() * (GROUND_Y - height - 110))
+    : GROUND_Y - height;
+
+  obstacles.push({
+    x: LOGICAL_WIDTH + 20,
+    y,
+    width,
+    height,
+    speed: 4.5,
+  });
+}
+
+function checkCollision(a, b) {
+  const pad = 4; // Slightly forgiving hitbox
+  return (
+    a.x + pad < b.x + b.width - pad &&
+    a.x + a.width - pad > b.x + pad &&
+    a.y + pad < b.y + b.height - pad &&
+    a.y + a.height - pad > b.y + pad
+  );
+}
+
+function triggerGameOver() {
+  isRunning = false;
+  const finalScore = Math.floor(score / 6);
+  overlayTitle.textContent = "GAME OVER";
+  overlaySubtitle.textContent = `You hit a hazard! Final Score: ${finalScore}`;
+  startBtn.textContent = "PLAY AGAIN";
+  overlay.classList.remove("hidden");
 }
 
 function startGame() {
@@ -136,6 +179,27 @@ function update() {
     pulseRings[i].alpha *= 0.95;
     if (pulseRings[i].alpha < 0.02) {
       pulseRings.splice(i, 1);
+    }
+  }
+
+  // Spawn and move obstacles
+  spawnTimer += 1;
+  if (spawnTimer >= 95) {
+    spawnObstacle();
+    spawnTimer = 0;
+  }
+
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const obs = obstacles[i];
+    obs.x -= obs.speed;
+
+    if (checkCollision(player, obs)) {
+      triggerGameOver();
+      return;
+    }
+
+    if (obs.x + obs.width < -20) {
+      obstacles.splice(i, 1);
     }
   }
 
@@ -358,8 +422,29 @@ function drawPulseBorder() {
   ctx.restore();
 }
 
+function drawObstacles() {
+  for (const obs of obstacles) {
+    ctx.save();
+    ctx.shadowColor = "#ff9e00";
+    ctx.shadowBlur = 14;
+    const obsGrad = ctx.createLinearGradient(obs.x, obs.y, obs.x, obs.y + obs.height);
+    obsGrad.addColorStop(0, "#ff9e00");
+    obsGrad.addColorStop(1, "#ff2a6d");
+    ctx.fillStyle = obsGrad;
+    ctx.beginPath();
+    ctx.roundRect(obs.x, obs.y, obs.width, obs.height, 6);
+    ctx.fill();
+
+    // Inner hazard core
+    ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.fillRect(obs.x + 5, obs.y + 6, obs.width - 10, 4);
+    ctx.restore();
+  }
+}
+
 function render() {
   drawBackground();
+  drawObstacles();
   drawPlayer();
   drawPulseBorder();
 }
