@@ -11,6 +11,7 @@ const levelBadgeEl = document.getElementById("levelBadge");
 const energyBarEl = document.getElementById("energyBar");
 const livesDisplayEl = document.getElementById("livesDisplay");
 const timerDisplayEl = document.getElementById("timerDisplay");
+const muteBtn = document.getElementById("muteBtn");
 
 // Logical game dimensions (16:9)
 const LOGICAL_WIDTH = 800;
@@ -116,6 +117,97 @@ const keys = {
   up: false,
   down: false,
 };
+
+// --- Web Audio API Synthesizer (Music & SFX) ---
+let audioCtx = null;
+let isMuted = false;
+let bgMusicInterval = null;
+let bgStep = 0;
+let moveSfxCooldown = 0;
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextClass) {
+      audioCtx = new AudioContextClass();
+    }
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, duration, type = "sine", volume = 0.08, delay = 0) {
+  if (isMuted || !audioCtx) return;
+  const now = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+function startBgMusic() {
+  stopBgMusic();
+  const bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+  bgMusicInterval = setInterval(() => {
+    if (!isRunning || isMuted) return;
+    const freq = bassNotes[bgStep % bassNotes.length];
+    playTone(freq, 0.18, "triangle", 0.045);
+    bgStep += 1;
+  }, 240);
+}
+
+function stopBgMusic() {
+  if (bgMusicInterval) {
+    clearInterval(bgMusicInterval);
+    bgMusicInterval = null;
+  }
+}
+
+function playMoveSound() {
+  if (moveSfxCooldown > 0) return;
+  playTone(280, 0.05, "sine", 0.025);
+  moveSfxCooldown = 10;
+}
+
+function playPulseSound(safe) {
+  if (safe) {
+    playTone(523.25, 0.12, "sine", 0.07);
+    playTone(659.25, 0.16, "sine", 0.07, 0.07);
+  } else {
+    playTone(220, 0.18, "sawtooth", 0.06);
+    playTone(164.81, 0.22, "sawtooth", 0.06, 0.09);
+  }
+}
+
+function playRewardSound() {
+  playTone(587.33, 0.08, "sine", 0.08);
+  playTone(880, 0.14, "sine", 0.08, 0.06);
+}
+
+function playWinSound() {
+  playTone(523.25, 0.12, "triangle", 0.09, 0);
+  playTone(659.25, 0.12, "triangle", 0.09, 0.1);
+  playTone(783.99, 0.15, "triangle", 0.09, 0.2);
+  playTone(1046.5, 0.35, "triangle", 0.1, 0.32);
+}
+
+function playLoseSound() {
+  playTone(300, 0.18, "sawtooth", 0.08, 0);
+  playTone(220, 0.2, "sawtooth", 0.08, 0.15);
+  playTone(140, 0.35, "sawtooth", 0.09, 0.32);
+}
+
+muteBtn.addEventListener("click", () => {
+  isMuted = !isMuted;
+  muteBtn.textContent = isMuted ? "🔇" : "🔊";
+});
 
 function resizeCanvas() {
   const container = canvas.parentElement;
@@ -349,6 +441,8 @@ function handlePlayerHit(reason) {
 
 function triggerGameOver(reason = "You hit a hazard!") {
   isRunning = false;
+  stopBgMusic();
+  playLoseSound();
   overlayTitle.textContent = "GAME OVER";
   overlaySubtitle.textContent = `${reason} Total Score: ${totalScore}`;
   startBtn.textContent = "PLAY AGAIN";
@@ -357,6 +451,8 @@ function triggerGameOver(reason = "You hit a hazard!") {
 
 function triggerVictory() {
   isRunning = false;
+  stopBgMusic();
+  playWinSound();
   addScore(200); // Final level completion bonus
   overlayTitle.textContent = "MISSION COMPLETE!";
   overlaySubtitle.textContent = `You conquered all 5 levels of Pulse Runner! Total Score: ${totalScore}`;
@@ -365,8 +461,10 @@ function triggerVictory() {
 }
 
 function startGame() {
+  initAudio();
   resetGame();
   isRunning = true;
+  startBgMusic();
   overlay.classList.add("hidden");
   if (!animationId) {
     loop();
@@ -432,6 +530,7 @@ function update() {
 
   if (invulnTimer > 0) invulnTimer -= 1;
   if (energyBoostTimer > 0) energyBoostTimer -= 1;
+  if (moveSfxCooldown > 0) moveSfxCooldown -= 1;
 
   gridOffset = (gridOffset + 5) % 40;
 
@@ -443,6 +542,7 @@ function update() {
     isSafePulse = !isSafePulse;
     pulseTimer = 0;
     updatePulseUI();
+    playPulseSound(isSafePulse);
     pulseRings.push({
       radius: 16,
       alpha: 0.9,
@@ -475,6 +575,7 @@ function update() {
     rew.x -= rew.speed;
 
     if (checkCollision(player, rew)) {
+      playRewardSound();
       addScore(rew.points);
       if (rew.type === "energyBoost") {
         energyBoostTimer = 300; // ~5s of zero energy drain
@@ -572,8 +673,9 @@ function update() {
     player.y = Math.max(0, Math.min(GROUND_Y - player.height, player.y));
     player.isGrounded = player.y >= GROUND_Y - player.height - 1;
 
-    // Award points for successful movement during safe pulse windows
+    // Award points & sound for successful movement during safe pulse windows
     if (Math.abs(player.vx) > 0.2 || Math.abs(player.vy) > 0.2) {
+      playMoveSound();
       moveScoreTimer += 1;
       if (moveScoreTimer >= 10) {
         addScore(2);

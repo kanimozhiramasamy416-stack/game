@@ -104,6 +104,21 @@ body {
   text-shadow: 0 0 8px rgba(255, 42, 109, 0.7);
 }
 
+.mute-btn {
+  background: rgba(0, 240, 255, 0.12);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  color: #e8f1ff;
+  border-radius: 8px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.mute-btn:hover {
+  background: rgba(0, 240, 255, 0.25);
+}
+
 .pulse-status {
   font-weight: 700;
   font-size: 0.9rem;
