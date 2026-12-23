@@ -92,6 +92,18 @@ body {
   text-shadow: 0 0 8px rgba(255, 42, 109, 0.6);
 }
 
+.timer-display {
+  font-weight: 700;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  color: #00f0ff;
+}
+
+.timer-display.low {
+  color: #ff2a6d;
+  text-shadow: 0 0 8px rgba(255, 42, 109, 0.7);
+}
+
 .pulse-status {
   font-weight: 700;
   font-size: 0.9rem;

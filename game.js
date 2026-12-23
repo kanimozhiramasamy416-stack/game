@@ -10,6 +10,7 @@ const pulseStatusEl = document.getElementById("pulseStatus");
 const levelBadgeEl = document.getElementById("levelBadge");
 const energyBarEl = document.getElementById("energyBar");
 const livesDisplayEl = document.getElementById("livesDisplay");
+const timerDisplayEl = document.getElementById("timerDisplay");
 
 // Logical game dimensions (16:9)
 const LOGICAL_WIDTH = 800;
@@ -24,6 +25,7 @@ const LEVEL_1_CONFIG = {
   unsafePulseFrames: 108, // ~1.8s at 60fps
   obstacleSpeed: 3.4,
   spawnInterval: 130,
+  levelTimeSeconds: 45,
 };
 
 // Level 2: Faster pulse, environmental switches, strict energy limit
@@ -33,6 +35,7 @@ const LEVEL_2_CONFIG = {
   obstacleSpeed: 4.6,
   spawnInterval: 95,
   energyDrainPerMove: 0.45,
+  levelTimeSeconds: 45,
 };
 
 // Level 3: Moving obstacles, faster pulse intervals, intense patterns
@@ -42,6 +45,7 @@ const LEVEL_3_CONFIG = {
   obstacleSpeed: 5.6,
   spawnInterval: 72,
   energyDrainPerMove: 0.55,
+  levelTimeSeconds: 50,
 };
 
 // Level 4: Multiple obstacles, difficult pulse timing, limited lives
@@ -51,6 +55,7 @@ const LEVEL_4_CONFIG = {
   obstacleSpeed: 6.4,
   spawnInterval: 58,
   energyDrainPerMove: 0.6,
+  levelTimeSeconds: 55,
 };
 
 // Level 5 (Final): Advanced obstacles, fastest pulses, limited resources
@@ -60,6 +65,7 @@ const LEVEL_5_CONFIG = {
   obstacleSpeed: 7.2,
   spawnInterval: 46,
   energyDrainPerMove: 0.72,
+  levelTimeSeconds: 60,
 };
 
 const LEVEL_2_SCORE_THRESHOLD = 150;
@@ -73,6 +79,7 @@ let level = 1;
 let lives = 3;
 let invulnTimer = 0;
 let energy = 100;
+let timeRemainingFrames = LEVEL_1_CONFIG.levelTimeSeconds * 60;
 let score = 0; // Frame counter used for animations
 let totalScore = 0;
 let moveScoreTimer = 0;
@@ -156,6 +163,16 @@ function updateLivesUI() {
   livesDisplayEl.textContent = "♥".repeat(Math.max(0, lives));
 }
 
+function updateTimerUI() {
+  const seconds = Math.max(0, Math.ceil(timeRemainingFrames / 60));
+  timerDisplayEl.textContent = `TIME: ${seconds}s`;
+  if (seconds <= 10) {
+    timerDisplayEl.classList.add("low");
+  } else {
+    timerDisplayEl.classList.remove("low");
+  }
+}
+
 function updateEnergyUI() {
   const clamped = Math.max(0, Math.min(100, energy));
   energyBarEl.style.width = `${clamped}%`;
@@ -175,6 +192,7 @@ function resetGame() {
   lives = 3;
   invulnTimer = 0;
   energy = 100;
+  timeRemainingFrames = LEVEL_1_CONFIG.levelTimeSeconds * 60;
   score = 0;
   totalScore = 0;
   moveScoreTimer = 0;
@@ -193,6 +211,7 @@ function resetGame() {
   updatePulseUI();
   updateEnergyUI();
   updateLivesUI();
+  updateTimerUI();
   player.x = 100;
   player.y = GROUND_Y - player.height;
   player.vx = 0;
@@ -345,32 +364,50 @@ function update() {
     addScore(1); // Base survival score
   }
 
+  // Countdown timer for current level
+  timeRemainingFrames -= 1;
+  if (timeRemainingFrames % 15 === 0 || timeRemainingFrames <= 0) {
+    updateTimerUI();
+  }
+  if (timeRemainingFrames <= 0) {
+    triggerGameOver("Time's Up! You ran out of time.");
+    return;
+  }
+
   // Advance through levels when reaching score thresholds
   if (level === 1 && totalScore >= LEVEL_2_SCORE_THRESHOLD) {
     level = 2;
     levelBadgeEl.textContent = "LVL 2";
     energy = 100;
+    timeRemainingFrames = LEVEL_2_CONFIG.levelTimeSeconds * 60;
     addScore(100); // Level 1 completion bonus
     updateEnergyUI();
+    updateTimerUI();
     spawnLevel2SwitchAndGate();
   } else if (level === 2 && totalScore >= LEVEL_3_SCORE_THRESHOLD) {
     level = 3;
     levelBadgeEl.textContent = "LVL 3";
     energy = 100;
+    timeRemainingFrames = LEVEL_3_CONFIG.levelTimeSeconds * 60;
     addScore(100); // Level 2 completion bonus
     updateEnergyUI();
+    updateTimerUI();
   } else if (level === 3 && totalScore >= LEVEL_4_SCORE_THRESHOLD) {
     level = 4;
     levelBadgeEl.textContent = "LVL 4";
     energy = 100;
+    timeRemainingFrames = LEVEL_4_CONFIG.levelTimeSeconds * 60;
     addScore(100); // Level 3 completion bonus
     updateEnergyUI();
+    updateTimerUI();
   } else if (level === 4 && totalScore >= LEVEL_5_SCORE_THRESHOLD) {
     level = 5;
     levelBadgeEl.textContent = "LVL 5 (FINAL)";
     energy = 100;
+    timeRemainingFrames = LEVEL_5_CONFIG.levelTimeSeconds * 60;
     addScore(100); // Level 4 completion bonus
     updateEnergyUI();
+    updateTimerUI();
   } else if (level === 5 && totalScore >= FINAL_OBJECTIVE_SCORE) {
     triggerVictory();
     return;
