@@ -22,6 +22,19 @@ let gridOffset = 0;
 let animationId = null;
 let isSafePulse = true;
 let pulseTimer = 0;
+let pulseBlend = 0; // 0 = safe, 1 = unsafe (smoothly interpolated)
+const pulseRings = [];
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function lerpColor(c1, c2, t) {
+  const r = Math.round(lerp(c1[0], c2[0], t));
+  const g = Math.round(lerp(c1[1], c2[1], t));
+  const b = Math.round(lerp(c1[2], c2[2], t));
+  return `rgb(${r}, ${g}, ${b})`;
+}
 
 const keys = {
   left: false,
@@ -72,6 +85,8 @@ function resetGame() {
   scoreEl.textContent = "0";
   isSafePulse = true;
   pulseTimer = 0;
+  pulseBlend = 0;
+  pulseRings.length = 0;
   updatePulseUI();
   player.x = 100;
   player.y = GROUND_Y - player.height;
@@ -104,6 +119,24 @@ function update() {
     isSafePulse = !isSafePulse;
     pulseTimer = 0;
     updatePulseUI();
+    pulseRings.push({
+      radius: 16,
+      alpha: 0.9,
+      safe: isSafePulse,
+    });
+  }
+
+  // Smoothly transition visual blend between safe (0) and unsafe (1)
+  const targetBlend = isSafePulse ? 0 : 1;
+  pulseBlend += (targetBlend - pulseBlend) * 0.08;
+
+  // Update expanding glowing pulse rings
+  for (let i = pulseRings.length - 1; i >= 0; i--) {
+    pulseRings[i].radius += 6;
+    pulseRings[i].alpha *= 0.95;
+    if (pulseRings[i].alpha < 0.02) {
+      pulseRings.splice(i, 1);
+    }
   }
 
   if (isSafePulse) {
@@ -140,11 +173,15 @@ function update() {
 }
 
 function drawBackground() {
-  // Sky gradient
+  // Smoothly interpolated sky gradient (safe: deep blue/cyan -> unsafe: deep crimson/violet)
+  const skyTop = lerpColor([7, 9, 19], [24, 6, 18], pulseBlend);
+  const skyMid = lerpColor([17, 25, 54], [48, 12, 34], pulseBlend);
+  const skyBot = lerpColor([30, 22, 64], [74, 14, 42], pulseBlend);
+
   const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-  skyGrad.addColorStop(0, "#070913");
-  skyGrad.addColorStop(0.65, "#111936");
-  skyGrad.addColorStop(1, "#1e1640");
+  skyGrad.addColorStop(0, skyTop);
+  skyGrad.addColorStop(0.65, skyMid);
+  skyGrad.addColorStop(1, skyBot);
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, LOGICAL_WIDTH, GROUND_Y);
 
@@ -156,22 +193,41 @@ function drawBackground() {
     ctx.fillRect(sx, sy, 2, 2);
   }
 
-  // Horizon pulse glow
+  // Horizon pulse glow (transitions from cyan/magenta to crimson)
+  const glowColor = isSafePulse
+    ? `rgba(0, 240, 255, ${0.28 * (1 - pulseBlend) + 0.12})`
+    : `rgba(255, 42, 109, ${0.42 * pulseBlend + 0.12})`;
   const sunGrad = ctx.createRadialGradient(
     LOGICAL_WIDTH / 2,
     GROUND_Y,
     10,
     LOGICAL_WIDTH / 2,
     GROUND_Y,
-    140
+    160
   );
-  sunGrad.addColorStop(0, "rgba(255, 79, 216, 0.35)");
-  sunGrad.addColorStop(1, "rgba(255, 79, 216, 0)");
+  sunGrad.addColorStop(0, glowColor);
+  sunGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = sunGrad;
-  ctx.fillRect(0, GROUND_Y - 140, LOGICAL_WIDTH, 140);
+  ctx.fillRect(0, GROUND_Y - 160, LOGICAL_WIDTH, 160);
+
+  // Expanding glowing pulse rings
+  for (const ring of pulseRings) {
+    ctx.save();
+    ctx.strokeStyle = ring.safe
+      ? `rgba(0, 240, 255, ${ring.alpha})`
+      : `rgba(255, 42, 109, ${ring.alpha})`;
+    ctx.shadowColor = ring.safe ? "#00f0ff" : "#ff2a6d";
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(LOGICAL_WIDTH / 2, GROUND_Y, ring.radius, Math.PI, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Subtle scrolling neon grid in sky
-  ctx.strokeStyle = "rgba(0, 240, 255, 0.08)";
+  const gridColor = lerpColor([0, 240, 255], [255, 42, 109], pulseBlend);
+  ctx.strokeStyle = gridColor.replace("rgb(", "rgba(").replace(")", ", 0.1)");
   ctx.lineWidth = 1;
   for (let x = -gridOffset; x < LOGICAL_WIDTH; x += 40) {
     ctx.beginPath();
@@ -187,16 +243,20 @@ function drawBackground() {
   }
 
   // Ground fill
-  ctx.fillStyle = "#0b1124";
+  ctx.fillStyle = lerpColor([11, 17, 36], [26, 8, 22], pulseBlend);
   ctx.fillRect(0, GROUND_Y, LOGICAL_WIDTH, LOGICAL_HEIGHT - GROUND_Y);
 
   // Ground neon line
-  ctx.strokeStyle = "#00f0ff";
+  ctx.save();
+  ctx.strokeStyle = lerpColor([0, 240, 255], [255, 42, 109], pulseBlend);
+  ctx.shadowColor = isSafePulse ? "#00f0ff" : "#ff2a6d";
+  ctx.shadowBlur = 12;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(0, GROUND_Y);
   ctx.lineTo(LOGICAL_WIDTH, GROUND_Y);
   ctx.stroke();
+  ctx.restore();
 }
 
 function drawPlayer() {
@@ -269,12 +329,32 @@ function drawPlayer() {
 
 function drawPulseBorder() {
   if (!isRunning) return;
+  const currentLimit = isSafePulse ? SAFE_PULSE_FRAMES : UNSAFE_PULSE_FRAMES;
+  const progress = Math.max(0, 1 - pulseTimer / currentLimit);
+  const pulseGlow = 0.5 + 0.5 * Math.sin(score * 0.15);
+
   ctx.save();
-  ctx.strokeStyle = isSafePulse
-    ? "rgba(0, 240, 255, 0.35)"
-    : "rgba(255, 42, 109, 0.75)";
-  ctx.lineWidth = isSafePulse ? 4 : 8;
+  // Smoothly glowing outer border
+  ctx.strokeStyle = lerpColor([0, 240, 255], [255, 42, 109], pulseBlend);
+  ctx.shadowColor = isSafePulse ? "#00f0ff" : "#ff2a6d";
+  ctx.shadowBlur = 12 + pulseGlow * 10;
+  ctx.lineWidth = lerp(4, 8, pulseBlend);
   ctx.strokeRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  // Pulse window progress bar at top of canvas
+  const barWidth = 220;
+  const barHeight = 6;
+  const barX = (LOGICAL_WIDTH - barWidth) / 2;
+  const barY = 14;
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+  ctx.fillRect(barX, barY, barWidth, barHeight);
+
+  ctx.fillStyle = isSafePulse ? "#00f0ff" : "#ff2a6d";
+  ctx.shadowColor = isSafePulse ? "#00f0ff" : "#ff2a6d";
+  ctx.shadowBlur = 10;
+  ctx.fillRect(barX, barY, barWidth * progress, barHeight);
   ctx.restore();
 }
 
