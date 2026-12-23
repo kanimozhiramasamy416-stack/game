@@ -85,6 +85,13 @@ body {
   transition: width 0.1s linear, background-color 0.2s ease;
 }
 
+.lives-display {
+  font-size: 1rem;
+  letter-spacing: 2px;
+  color: #ff2a6d;
+  text-shadow: 0 0 8px rgba(255, 42, 109, 0.6);
+}
+
 .pulse-status {
   font-weight: 700;
   font-size: 0.9rem;

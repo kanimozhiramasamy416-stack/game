@@ -9,6 +9,7 @@ const scoreEl = document.getElementById("score");
 const pulseStatusEl = document.getElementById("pulseStatus");
 const levelBadgeEl = document.getElementById("levelBadge");
 const energyBarEl = document.getElementById("energyBar");
+const livesDisplayEl = document.getElementById("livesDisplay");
 
 // Logical game dimensions (16:9)
 const LOGICAL_WIDTH = 800;
@@ -43,11 +44,23 @@ const LEVEL_3_CONFIG = {
   energyDrainPerMove: 0.55,
 };
 
+// Level 4: Multiple obstacles, difficult pulse timing, limited lives
+const LEVEL_4_CONFIG = {
+  safePulseFrames: 75,    // ~1.25s at 60fps
+  unsafePulseFrames: 66,  // ~1.1s at 60fps
+  obstacleSpeed: 6.4,
+  spawnInterval: 58,
+  energyDrainPerMove: 0.6,
+};
+
 const LEVEL_2_SCORE_THRESHOLD = 150;
 const LEVEL_3_SCORE_THRESHOLD = 320;
+const LEVEL_4_SCORE_THRESHOLD = 520;
 
 let isRunning = false;
 let level = 1;
+let lives = 3;
+let invulnTimer = 0;
 let energy = 100;
 let score = 0;
 let gridOffset = 0;
@@ -119,7 +132,12 @@ function updatePulseUI() {
 function getLevelConfig() {
   if (level === 1) return LEVEL_1_CONFIG;
   if (level === 2) return LEVEL_2_CONFIG;
-  return LEVEL_3_CONFIG;
+  if (level === 3) return LEVEL_3_CONFIG;
+  return LEVEL_4_CONFIG;
+}
+
+function updateLivesUI() {
+  livesDisplayEl.textContent = "♥".repeat(Math.max(0, lives));
 }
 
 function updateEnergyUI() {
@@ -133,6 +151,8 @@ function updateEnergyUI() {
 
 function resetGame() {
   level = 1;
+  lives = 3;
+  invulnTimer = 0;
   energy = 100;
   score = 0;
   scoreEl.textContent = "0";
@@ -147,6 +167,7 @@ function resetGame() {
   laserGate = null;
   updatePulseUI();
   updateEnergyUI();
+  updateLivesUI();
   player.x = 100;
   player.y = GROUND_Y - player.height;
   player.vx = 0;
@@ -185,10 +206,31 @@ function spawnObstacle() {
     width,
     height,
     speed: cfg.obstacleSpeed,
-    oscillateAmp: level === 3 ? 35 + Math.random() * 35 : 0,
-    oscillateFreq: level === 3 ? 0.05 + Math.random() * 0.04 : 0,
+    oscillateAmp: level >= 3 ? 35 + Math.random() * 35 : 0,
+    oscillateFreq: level >= 3 ? 0.05 + Math.random() * 0.04 : 0,
     age: 0,
   });
+
+  // Level 4: Spawn multiple obstacles (paired/staggered hazard)
+  if (level === 4) {
+    const secondHeight = 34 + Math.floor(Math.random() * 30);
+    const secondBaseY =
+      baseY > GROUND_Y / 2
+        ? 45 + Math.floor(Math.random() * 80)
+        : GROUND_Y - secondHeight;
+
+    obstacles.push({
+      x: LOGICAL_WIDTH + 85,
+      y: secondBaseY,
+      baseY: secondBaseY,
+      width: 28,
+      height: secondHeight,
+      speed: cfg.obstacleSpeed,
+      oscillateAmp: 25,
+      oscillateFreq: 0.06,
+      age: 15,
+    });
+  }
 }
 
 function spawnLevel2SwitchAndGate() {
@@ -220,6 +262,17 @@ function checkCollision(a, b) {
   );
 }
 
+function handlePlayerHit(reason) {
+  if (invulnTimer > 0) return;
+  lives -= 1;
+  updateLivesUI();
+  if (lives <= 0) {
+    triggerGameOver(reason);
+  } else {
+    invulnTimer = 60; // ~1s brief invulnerability after losing a life
+  }
+}
+
 function triggerGameOver(reason = "You hit a hazard!") {
   isRunning = false;
   const finalScore = Math.floor(score / 6);
@@ -245,7 +298,7 @@ function update() {
   const displayScore = Math.floor(score / 6);
   scoreEl.textContent = displayScore;
 
-  // Advance to Level 2 or Level 3 when reaching score thresholds
+  // Advance through levels when reaching score thresholds
   if (level === 1 && displayScore >= LEVEL_2_SCORE_THRESHOLD) {
     level = 2;
     levelBadgeEl.textContent = "LVL 2";
@@ -257,7 +310,14 @@ function update() {
     levelBadgeEl.textContent = "LVL 3";
     energy = 100;
     updateEnergyUI();
+  } else if (level === 3 && displayScore >= LEVEL_4_SCORE_THRESHOLD) {
+    level = 4;
+    levelBadgeEl.textContent = "LVL 4";
+    energy = 100;
+    updateEnergyUI();
   }
+
+  if (invulnTimer > 0) invulnTimer -= 1;
 
   gridOffset = (gridOffset + 5) % 40;
 
@@ -330,7 +390,7 @@ function update() {
     }
 
     if (checkCollision(player, obs)) {
-      triggerGameOver();
+      handlePlayerHit("You hit a hazard!");
       return;
     }
 
@@ -641,9 +701,13 @@ function drawGuidedInstructions() {
         ? isSafePulse
           ? "LEVEL 2: Conserve ENERGY! Hit cyan SW switches to disable Laser Gates (+25 Energy)."
           : "LEVEL 2: UNSAFE PULSE — Hold still! Energy is precious."
-        : isSafePulse
-          ? "LEVEL 3: FAST PULSE & MOVING HAZARDS — Thread the needle!"
-          : "LEVEL 3: UNSAFE PULSE — Freeze! Watch the oscillating hazards.";
+        : level === 3
+          ? isSafePulse
+            ? "LEVEL 3: FAST PULSE & MOVING HAZARDS — Thread the needle!"
+            : "LEVEL 3: UNSAFE PULSE — Freeze! Watch the oscillating hazards."
+          : isSafePulse
+            ? "LEVEL 4: MULTIPLE HAZARDS & LIMITED LIVES — Move fast & smart!"
+            : "LEVEL 4: UNSAFE PULSE — Hold still! Every life counts.";
 
   ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
   ctx.beginPath();
