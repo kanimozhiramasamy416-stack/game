@@ -315,6 +315,8 @@ function resetGame() {
   rewards.length = 0;
   spawnTimer = 0;
   rewardSpawnTimer = 0;
+  levelBannerTimer = 0;
+  levelBannerText = "";
   envSwitch = null;
   laserGate = null;
   updatePulseUI();
