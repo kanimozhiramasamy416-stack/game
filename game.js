@@ -53,9 +53,20 @@ const LEVEL_4_CONFIG = {
   energyDrainPerMove: 0.6,
 };
 
+// Level 5 (Final): Advanced obstacles, fastest pulses, limited resources
+const LEVEL_5_CONFIG = {
+  safePulseFrames: 56,    // ~0.93s at 60fps
+  unsafePulseFrames: 54,  // ~0.9s at 60fps
+  obstacleSpeed: 7.2,
+  spawnInterval: 46,
+  energyDrainPerMove: 0.72,
+};
+
 const LEVEL_2_SCORE_THRESHOLD = 150;
 const LEVEL_3_SCORE_THRESHOLD = 320;
 const LEVEL_4_SCORE_THRESHOLD = 520;
+const LEVEL_5_SCORE_THRESHOLD = 720;
+const FINAL_OBJECTIVE_SCORE = 900;
 
 let isRunning = false;
 let level = 1;
@@ -133,7 +144,8 @@ function getLevelConfig() {
   if (level === 1) return LEVEL_1_CONFIG;
   if (level === 2) return LEVEL_2_CONFIG;
   if (level === 3) return LEVEL_3_CONFIG;
-  return LEVEL_4_CONFIG;
+  if (level === 4) return LEVEL_4_CONFIG;
+  return LEVEL_5_CONFIG;
 }
 
 function updateLivesUI() {
@@ -211,8 +223,8 @@ function spawnObstacle() {
     age: 0,
   });
 
-  // Level 4: Spawn multiple obstacles (paired/staggered hazard)
-  if (level === 4) {
+  // Level 4 & 5: Spawn multiple obstacles (paired/staggered hazard)
+  if (level >= 4) {
     const secondHeight = 34 + Math.floor(Math.random() * 30);
     const secondBaseY =
       baseY > GROUND_Y / 2
@@ -282,6 +294,15 @@ function triggerGameOver(reason = "You hit a hazard!") {
   overlay.classList.remove("hidden");
 }
 
+function triggerVictory() {
+  isRunning = false;
+  const finalScore = Math.floor(score / 6);
+  overlayTitle.textContent = "MISSION COMPLETE!";
+  overlaySubtitle.textContent = `You conquered all 5 levels of Pulse Runner! Final Score: ${finalScore}`;
+  startBtn.textContent = "PLAY AGAIN";
+  overlay.classList.remove("hidden");
+}
+
 function startGame() {
   resetGame();
   isRunning = true;
@@ -315,6 +336,14 @@ function update() {
     levelBadgeEl.textContent = "LVL 4";
     energy = 100;
     updateEnergyUI();
+  } else if (level === 4 && displayScore >= LEVEL_5_SCORE_THRESHOLD) {
+    level = 5;
+    levelBadgeEl.textContent = "LVL 5 (FINAL)";
+    energy = 100;
+    updateEnergyUI();
+  } else if (level === 5 && displayScore >= FINAL_OBJECTIVE_SCORE) {
+    triggerVictory();
+    return;
   }
 
   if (invulnTimer > 0) invulnTimer -= 1;
@@ -688,6 +717,7 @@ function drawObstacles() {
 
 function drawGuidedInstructions() {
   if (!isRunning) return;
+  const displayScore = Math.floor(score / 6);
   ctx.save();
   ctx.font = '600 14px "Segoe UI", sans-serif';
   ctx.textAlign = "center";
@@ -705,9 +735,13 @@ function drawGuidedInstructions() {
           ? isSafePulse
             ? "LEVEL 3: FAST PULSE & MOVING HAZARDS — Thread the needle!"
             : "LEVEL 3: UNSAFE PULSE — Freeze! Watch the oscillating hazards."
-          : isSafePulse
-            ? "LEVEL 4: MULTIPLE HAZARDS & LIMITED LIVES — Move fast & smart!"
-            : "LEVEL 4: UNSAFE PULSE — Hold still! Every life counts.";
+          : level === 4
+            ? isSafePulse
+              ? "LEVEL 4: MULTIPLE HAZARDS & LIMITED LIVES — Move fast & smart!"
+              : "LEVEL 4: UNSAFE PULSE — Hold still! Every life counts."
+            : isSafePulse
+              ? `FINAL LEVEL 5: Reach ${FINAL_OBJECTIVE_SCORE} pts to win! (${displayScore}/${FINAL_OBJECTIVE_SCORE})`
+              : "FINAL LEVEL 5: UNSAFE PULSE — Hold still! Rapid pulse active.";
 
   ctx.fillStyle = "rgba(7, 9, 19, 0.65)";
   ctx.beginPath();
