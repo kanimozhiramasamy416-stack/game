@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const startBtn = document.getElementById("startBtn");
+  const retryBtn = document.getElementById("retryBtn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
@@ -49,10 +50,24 @@
       radius: 11,
       pulse: 0,
     },
+    pointer: {
+      active: false,
+      x: WIDTH / 2,
+      y: HEIGHT / 2,
+    },
     rings: [],
   };
 
   bestValue.textContent = String(state.best);
+
+  function mapPointerToCanvas(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? WIDTH / rect.width : 1;
+    const scaleY = rect.height > 0 ? HEIGHT / rect.height : 1;
+    const x = Math.max(0, Math.min(WIDTH, (clientX - rect.left) * scaleX));
+    const y = Math.max(0, Math.min(HEIGHT, (clientY - rect.top) * scaleY));
+    return { x, y };
+  }
 
   function spawnOrb() {
     const margin = 48;
@@ -136,6 +151,15 @@
     if (keys.has("ArrowRight") || keys.has("KeyD")) vx += 1;
     if (keys.has("ArrowUp") || keys.has("KeyW")) vy -= 1;
     if (keys.has("ArrowDown") || keys.has("KeyS")) vy += 1;
+
+    if (vx === 0 && vy === 0 && state.pointer.active) {
+      const dx = state.pointer.x - state.player.x;
+      const dy = state.pointer.y - state.player.y;
+      if (Math.hypot(dx, dy) > 8) {
+        vx = dx;
+        vy = dy;
+      }
+    }
 
     const isMoving = vx !== 0 || vy !== 0;
 
@@ -253,6 +277,15 @@
     ctx.fill();
     ctx.shadowBlur = 0;
 
+    // Pointer reticle
+    if (state.pointer.active && state.running) {
+      ctx.strokeStyle = "rgba(230, 238, 252, 0.55)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(state.pointer.x, state.pointer.y, 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Violation flash
     if (state.flashTimer > 0) {
       ctx.fillStyle = `rgba(255, 59, 127, ${state.flashTimer * 0.9})`;
@@ -281,7 +314,26 @@
     keys.delete(e.code);
   });
 
+  canvas.addEventListener("pointerdown", (e) => {
+    const pt = mapPointerToCanvas(e.clientX, e.clientY);
+    state.pointer.active = true;
+    state.pointer.x = pt.x;
+    state.pointer.y = pt.y;
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!state.pointer.active) return;
+    const pt = mapPointerToCanvas(e.clientX, e.clientY);
+    state.pointer.x = pt.x;
+    state.pointer.y = pt.y;
+  });
+
+  window.addEventListener("pointerup", () => {
+    state.pointer.active = false;
+  });
+
   startBtn.addEventListener("click", startGame);
+  retryBtn.addEventListener("click", startGame);
 
   // Single requestAnimationFrame loop
   requestAnimationFrame(loop);

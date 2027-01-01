@@ -30,13 +30,13 @@
     </header>
 
     <section class="stage-wrap">
-      <canvas id="gameCanvas" width="800" height="500"></canvas>
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
 
       <div id="overlay" class="overlay">
         <div class="overlay-card">
           <h2 id="overlayTitle">READY TO SYNC</h2>
           <p id="overlayDesc">
-            Use <strong>WASD</strong> or <strong>Arrow Keys</strong> to collect orbs.
+            Use <strong>WASD</strong> / <strong>Arrow Keys</strong> or <strong>Click/Drag</strong> to move.
             <br />
             Move <strong>ONLY</strong> while the arena is in <span class="safe-text">SAFE PULSE</span>.
             Moving during <span class="danger-text">LOCKED</span> drains a shield!
@@ -45,6 +45,13 @@
         </div>
       </div>
     </section>
+
+    <footer class="controls-bar">
+      <span class="instruction-text">
+        <strong>Controls:</strong> WASD / Arrows or Pointer &middot; Move only on <span class="safe-text">SAFE PULSE</span>
+      </span>
+      <button id="retryBtn" type="button" class="retry-btn">RETRY</button>
+    </footer>
   </main>
 
   <script src="game.js"></script>
