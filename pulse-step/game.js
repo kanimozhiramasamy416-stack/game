@@ -104,7 +104,32 @@
     return { x, y };
   }
 
-  function spawnOrb() {
+  function getMovementIntent() {
+    let vx = 0;
+    let vy = 0;
+    if (keys.has("ArrowLeft") || keys.has("KeyA")) vx -= 1;
+    if (keys.has("ArrowRight") || keys.has("KeyD")) vx += 1;
+    if (keys.has("ArrowUp") || keys.has("KeyW")) vy -= 1;
+    if (keys.has("ArrowDown") || keys.has("KeyS")) vy += 1;
+
+    if (vx === 0 && vy === 0 && state.pointer.active) {
+      const dx = state.pointer.x - state.player.x;
+      const dy = state.pointer.y - state.player.y;
+      if (Math.hypot(dx, dy) > 8) {
+        vx = dx;
+        vy = dy;
+      }
+    }
+
+    const len = Math.hypot(vx, vy);
+    if (len === 0) return { vx: 0, vy: 0, active: false };
+    return { vx: vx / len, vy: vy / len, active: true };
+  }
+
+  function clearHeldInputs() {
+    keys.clear();
+    state.pointer.active = false;
+  }
     const margin = 48;
     let nx = margin + Math.random() * (WIDTH - margin * 2);
     let ny = margin + Math.random() * (HEIGHT - margin * 2);
@@ -193,29 +218,12 @@
       state.flashTimer = Math.max(0, state.flashTimer - dt);
     }
 
-    let vx = 0;
-    let vy = 0;
-    if (keys.has("ArrowLeft") || keys.has("KeyA")) vx -= 1;
-    if (keys.has("ArrowRight") || keys.has("KeyD")) vx += 1;
-    if (keys.has("ArrowUp") || keys.has("KeyW")) vy -= 1;
-    if (keys.has("ArrowDown") || keys.has("KeyS")) vy += 1;
+    const intent = getMovementIntent();
 
-    if (vx === 0 && vy === 0 && state.pointer.active) {
-      const dx = state.pointer.x - state.player.x;
-      const dy = state.pointer.y - state.player.y;
-      if (Math.hypot(dx, dy) > 8) {
-        vx = dx;
-        vy = dy;
-      }
-    }
-
-    const isMoving = vx !== 0 || vy !== 0;
-
-    if (isMoving) {
+    if (intent.active) {
       if (state.pulseSafe) {
-        const len = Math.hypot(vx, vy);
-        state.player.x += (vx / len) * state.player.speed * dt;
-        state.player.y += (vy / len) * state.player.speed * dt;
+        state.player.x += intent.vx * state.player.speed * dt;
+        state.player.y += intent.vy * state.player.speed * dt;
 
         const r = state.player.radius + 6;
         state.player.x = Math.max(r, Math.min(WIDTH - r, state.player.x));
@@ -461,6 +469,11 @@
   }
 
   window.addEventListener("keydown", (e) => {
+    if ((e.code === "Space" || e.code === "Enter") && !state.running) {
+      e.preventDefault();
+      startGame();
+      return;
+    }
     if (MOVE_KEYS.has(e.code)) {
       e.preventDefault();
       keys.add(e.code);
@@ -470,6 +483,9 @@
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
   });
+
+  window.addEventListener("blur", clearHeldInputs);
+  canvas.addEventListener("pointercancel", clearHeldInputs);
 
   canvas.addEventListener("pointerdown", (e) => {
     const pt = mapPointerToCanvas(e.clientX, e.clientY);
