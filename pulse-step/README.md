@@ -36,3 +36,26 @@
 | **Boundary Cases** | Clamp at `(0,0)` / `(960,540)`, near-miss outside `player.radius + node.r + 4`, held input on completed node | Runner clamps within `[r, WIDTH - r]` × `[r, HEIGHT - r]`; near-miss awards `0`; held input prevents double credit. | Verified in `tests.js` |
 | **Failure & 3 Restarts** | Trigger `SYNC LOST` (`0` shields or `0` charges), then press `R` / `RETRY (R)` 3 times consecutively | Each restart clears transient state (`rings`, `flashTimer`, `feedbackText`, held inputs) and restores `startGame(state.level)` with no duplicate `requestAnimationFrame` loops. | Verified in code |
 | **Live Browser Console** | Open `index.html` & `tests.html` in Chrome and inspect console | **Unrun** in automated session (`chrome_devtools` MCP unavailable). | Unrun (manual browser check) |
+
+---
+
+## Phase 20 — Static Release Check
+
+### Relative Paths & Clean Folder
+All assets in `pulse-step/` use relative paths (`style.css`, `game.js` in `index.html`; `tests.js` in `tests.html`) with no external dependencies, build steps, or debug overlays.
+
+### Controls
+- **Move:** `WASD` / `Arrow Keys` or `Click & Drag` (pointer) — **only** during `SAFE PULSE` windows.
+- **Start / Next:** `START GAME` (`Space` / `Enter`) or `NEXT: LEVEL 2`.
+- **Retry:** `R` key or `RETRY (R)` button.
+- **Mute:** `SOUND: ON` / `SOUND: MUTED` button.
+
+### Winning Steps
+- **Level 1:** Wait for `SAFE PULSE` (cyan), move onto all 3 nodes (`node-1`, `node-2`, `node-3`) to sync `3 / 3`, then click `NEXT: LEVEL 2`.
+- **Level 2:** Within the `7` pulse-charge cap (`CHARGES: 7`), activate both environmental switches (`▲` and `■`) during `SAFE PULSE` windows, then sync all 4 matching nodes (`4 / 4`).
+
+### AI Assistance & Team Changes
+- Built iteratively across Phases 1–20 with AI assistance (HTML5 Canvas layout, single `requestAnimationFrame` loop, unified keyboard/pointer input, Level 1 & Level 2 rules, Web Audio cues, and interactive unit tests in `tests.js`).
+
+### Open Issues
+- Automated live-browser console verification (`chrome_devtools` MCP) was unavailable in this session; open `index.html` and `tests.html` directly in a browser to confirm zero console errors.
