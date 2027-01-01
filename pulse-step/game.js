@@ -8,6 +8,8 @@
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
   const scoreValue = document.getElementById("scoreValue");
+  const progressValue = document.getElementById("progressValue");
+  const timeValue = document.getElementById("timeValue");
   const shieldsValue = document.getElementById("shieldsValue");
   const bestValue = document.getElementById("bestValue");
 
@@ -28,7 +30,9 @@
 
   const state = {
     running: false,
+    completed: false,
     score: 0,
+    elapsedTime: 0,
     best: Number(localStorage.getItem("pulse_step_best") || 0),
     shields: 3,
     pulseSafe: true,
@@ -153,7 +157,11 @@
   }
 
   function updateHud() {
+    if (state.completed) return;
+    const completedCount = state.interactiveNodes.filter((n) => n.state === "completed").length;
+    progressValue.textContent = `${completedCount} / ${state.interactiveNodes.length}`;
     scoreValue.textContent = String(state.score);
+    timeValue.textContent = `${state.elapsedTime.toFixed(1)}s`;
     shieldsValue.textContent = String(state.shields);
     bestValue.textContent = String(state.best);
   }
@@ -172,7 +180,9 @@
 
   function startGame() {
     state.running = true;
+    state.completed = false;
     state.score = 0;
+    state.elapsedTime = 0;
     state.shields = 3;
     state.pulseSafe = true;
     state.pulseTimer = 0;
@@ -211,8 +221,25 @@
     overlay.classList.remove("hidden");
   }
 
+  function completeLevel() {
+    updateHud();
+    state.completed = true;
+    state.running = false;
+    if (state.score > state.best) {
+      state.best = state.score;
+      localStorage.setItem("pulse_step_best", String(state.best));
+      bestValue.textContent = String(state.best);
+    }
+    overlayTitle.textContent = "LEVEL 1 COMPLETE";
+    overlayDesc.innerHTML = `Synced: <strong>3 / 3</strong> &middot; Score: <strong>${state.score}</strong> &middot; Time: <strong>${state.elapsedTime.toFixed(1)}s</strong><br/>Press <strong>PLAY AGAIN</strong> to replay.`;
+    startBtn.textContent = "PLAY AGAIN";
+    overlay.classList.remove("hidden");
+  }
+
   function update(dt) {
-    if (!state.running) return;
+    if (!state.running || state.completed) return;
+
+    state.elapsedTime += dt;
 
     const intent = getMovementIntent();
     const prevSafe = state.pulseSafe;
@@ -309,10 +336,13 @@
       }
     }
 
-    // If all nodes are completed, reset them for the next wave
+    // Freeze HUD and complete Level 1 when all nodes are synced
     if (state.interactiveNodes.every((n) => n.state === "completed")) {
-      resetInteractiveObjects();
+      completeLevel();
+      return;
     }
+
+    updateHud();
 
     state.orb.pulse += dt * 4;
     for (let i = state.rings.length - 1; i >= 0; i--) {
