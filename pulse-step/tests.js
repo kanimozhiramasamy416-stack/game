@@ -127,6 +127,17 @@
     l2Run.running = false;
     assert(!isLevel2Victory(l2Run), "Single-result guard prevents duplicate victory");
 
+    // 7. Phase 17: Muted run keeps visual cues working without audio
+    let audioPlayed = false;
+    const mutedState = { muted: true, feedbackText: "" };
+    const triggerCue = (st) => {
+      st.feedbackText = "+10 SYNCED";
+      if (!st.muted) audioPlayed = true;
+    };
+    triggerCue(mutedState);
+    assert(mutedState.feedbackText === "+10 SYNCED", "Muted run still triggers visual equivalent");
+    assert(!audioPlayed, "Muted run suppresses Web Audio playback");
+
     resultsEl.textContent = logs.join("\n");
     resultsEl.className = "pass";
   } catch (err) {

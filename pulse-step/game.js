@@ -4,6 +4,7 @@
 
   const startBtn = document.getElementById("startBtn");
   const nextBtn = document.getElementById("nextBtn");
+  const muteBtn = document.getElementById("muteBtn");
   const retryBtn = document.getElementById("retryBtn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
@@ -68,6 +69,8 @@
     score: 0,
     elapsedTime: 0,
     best: Number(localStorage.getItem("pulse_step_best") || 0),
+    muted: false,
+    audioCtx: null,
     shields: 3,
     movesLeft: Infinity,
     usedCurrentPulse: false,
@@ -154,6 +157,56 @@
     return { x, y };
   }
 
+  function ensureAudioContext() {
+    if (!state.audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      state.audioCtx = new Ctx();
+    }
+    if (state.audioCtx && state.audioCtx.state === "suspended") {
+      state.audioCtx.resume();
+    }
+  }
+
+  function playSound(type) {
+    if (state.muted || !state.audioCtx) return;
+    const now = state.audioCtx.currentTime;
+    const osc = state.audioCtx.createOscillator();
+    const gain = state.audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(state.audioCtx.destination);
+
+    if (type === "valid") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(780, now + 0.11);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (type === "warning") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.linearRampToValueAtTime(130, now + 0.16);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    } else if (type === "complete") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(523.25, now);
+      osc.frequency.setValueAtTime(783.99, now + 0.1);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+  }
+
+  function toggleMute() {
+    state.muted = !state.muted;
+    muteBtn.textContent = state.muted ? "SOUND: MUTED" : "SOUND: ON";
+  }
+
   function getMovementIntent() {
     let vx = 0;
     let vy = 0;
@@ -231,6 +284,7 @@
   function startGame(levelNum = state.level) {
     state.level = levelNum;
     const cfg = LEVELS[state.level];
+    ensureAudioContext();
     clearHeldInputs();
     state.running = true;
     state.completed = false;
@@ -280,6 +334,7 @@
 
   function completeLevel() {
     if (!state.running || state.completed) return;
+    playSound("complete");
     updateHud();
     state.completed = true;
     state.running = false;
@@ -364,6 +419,7 @@
         state.player.x = Math.max(r, Math.min(WIDTH - r, state.player.x));
         state.player.y = Math.max(r, Math.min(HEIGHT - r, state.player.y));
       } else if (state.violationCooldown <= 0) {
+        playSound("warning");
         state.shields -= 1;
         state.violationCooldown = 0.55;
         state.flashTimer = 0.3;
@@ -384,6 +440,7 @@
       if (sw.active) continue;
       const dSw = Math.hypot(state.player.x - sw.x, state.player.y - sw.y);
       if (dSw < state.player.radius + sw.r + 4 && state.pulseSafe) {
+        playSound("valid");
         sw.active = true;
         state.feedbackText = "SWITCH ON";
         state.feedbackTimer = 0.7;
@@ -403,6 +460,7 @@
         : Infinity;
 
       if (dPlayer < state.player.radius + node.r + 4 && state.pulseSafe && switchesReady) {
+        playSound("valid");
         node.state = "completed";
         state.firstOrbCollected = true;
         state.score += 10;
@@ -704,7 +762,8 @@
   window.addEventListener("keydown", (e) => {
     if (e.code === "KeyR") {
       e.preventDefault();
-      clearHeldInputs();
+      ensureAudioContext();
+    clearHeldInputs();
       startGame();
       return;
     }
@@ -744,6 +803,7 @@
     state.pointer.active = false;
   });
 
+  muteBtn.addEventListener("click", toggleMute);
   startBtn.addEventListener("click", () => startGame(state.level));
   nextBtn.addEventListener("click", () => startGame(2));
   retryBtn.addEventListener("click", () => startGame(state.level));
