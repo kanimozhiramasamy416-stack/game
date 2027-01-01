@@ -16,6 +16,7 @@
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const keys = new Set();
   const MOVE_KEYS = new Set([
@@ -503,13 +504,15 @@
       ctx.fillText("OFFLINE", h.x, h.y + h.r + 12);
     }
 
-    // Pulse rings
-    for (const ring of state.rings) {
-      ctx.strokeStyle = `rgba(34, 243, 196, ${ring.alpha})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
-      ctx.stroke();
+    // Pulse rings (respect reduced motion)
+    if (!prefersReducedMotion) {
+      for (const ring of state.rings) {
+        ctx.strokeStyle = `rgba(34, 243, 196, ${ring.alpha})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     // Arena border & pulse status bar
@@ -636,14 +639,41 @@
       ctx.fillText("HINT: Move here during SAFE PULSE", first.x, first.y - 26);
     }
 
-    // Player
+    // Runner (collision shape aligned at player.x, player.y, player.radius)
+    const intent = getMovementIntent();
+    if (state.running && intent.active && state.pulseSafe && !prefersReducedMotion) {
+      ctx.fillStyle = "rgba(34, 243, 196, 0.22)";
+      ctx.beginPath();
+      ctx.arc(
+        state.player.x - intent.vx * 10,
+        state.player.y - intent.vy * 10,
+        state.player.radius * 0.85,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+
     ctx.fillStyle = state.pulseSafe ? "#22f3c4" : "#ff3b7f";
     ctx.shadowColor = activeColor;
-    ctx.shadowBlur = 16;
+    ctx.shadowBlur = prefersReducedMotion ? 0 : 16;
     ctx.beginPath();
     ctx.arc(state.player.x, state.player.y, state.player.radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+
+    // Distinct invalid-action cue
+    if (state.flashTimer > 0) {
+      ctx.strokeStyle = "#ff3b7f";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(state.player.x, state.player.y, state.player.radius + 8, 0, Math.PI * 2);
+      ctx.stroke();
+      if (!prefersReducedMotion) {
+        ctx.fillStyle = `rgba(255, 59, 127, ${state.flashTimer * 0.7})`;
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      }
+    }
 
     // Pointer reticle
     if (state.pointer.active && state.running) {
