@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const startBtn = document.getElementById("startBtn");
+  const nextBtn = document.getElementById("nextBtn");
   const retryBtn = document.getElementById("retryBtn");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
@@ -28,13 +29,47 @@
     "KeyD",
   ]);
 
+  const LEVELS = {
+    1: {
+      safeDuration: 2.0,
+      lockedDuration: 1.3,
+      shields: 3,
+      moveCap: Infinity,
+      nodes: [
+        { id: "node-1", x: 220, y: 180, shape: "circle", r: 14 },
+        { id: "node-2", x: 740, y: 180, shape: "diamond", r: 15 },
+        { id: "node-3", x: 480, y: 410, shape: "circle", r: 14 },
+      ],
+      switches: [],
+    },
+    2: {
+      safeDuration: 1.65,
+      lockedDuration: 1.2,
+      shields: 2,
+      moveCap: 8,
+      nodes: [
+        { id: "l2-node-1", x: 140, y: 130, shape: "diamond", r: 15 },
+        { id: "l2-node-2", x: 820, y: 130, shape: "diamond", r: 15 },
+        { id: "l2-node-3", x: 140, y: 420, shape: "circle", r: 14 },
+        { id: "l2-node-4", x: 820, y: 420, shape: "circle", r: 14 },
+      ],
+      switches: [
+        { id: "sw-1", x: 340, y: 270, r: 16, active: false },
+        { id: "sw-2", x: 620, y: 270, r: 16, active: false },
+      ],
+    },
+  };
+
   const state = {
+    level: 1,
     running: false,
     completed: false,
     score: 0,
     elapsedTime: 0,
     best: Number(localStorage.getItem("pulse_step_best") || 0),
     shields: 3,
+    movesLeft: Infinity,
+    usedCurrentPulse: false,
     pulseSafe: true,
     pulseTimer: 0,
     safeDuration: 2.0,
@@ -103,6 +138,7 @@
       { x: 800, y: 120, r: 16 },
       { x: 800, y: 420, r: 16 },
     ],
+    switches: [],
     rings: [],
   };
 
@@ -167,27 +203,43 @@
   }
 
   function resetInteractiveObjects() {
-    for (const node of state.interactiveNodes) {
-      node.x = node.resetValue.x;
-      node.y = node.resetValue.y;
-      node.shape = node.resetValue.shape;
-      node.r = node.resetValue.r;
-      node.state = node.resetValue.state;
-    }
+    const cfg = LEVELS[state.level];
+    state.interactiveNodes = cfg.nodes.map((n) => ({
+      id: n.id,
+      x: n.x,
+      y: n.y,
+      shape: n.shape,
+      r: n.r,
+      state: "idle",
+      resetValue: { x: n.x, y: n.y, shape: n.shape, r: n.r, state: "idle" },
+    }));
+    state.switches = cfg.switches.map((s) => ({
+      id: s.id,
+      x: s.x,
+      y: s.y,
+      r: s.r,
+      active: false,
+      resetValue: { x: s.x, y: s.y, r: s.r, active: false },
+    }));
     state.orb.x = state.interactiveNodes[0].x;
     state.orb.y = state.interactiveNodes[0].y;
   }
 
-  function startGame() {
+  function startGame(levelNum = state.level) {
+    state.level = levelNum;
+    const cfg = LEVELS[state.level];
+    clearHeldInputs();
     state.running = true;
     state.completed = false;
     state.score = 0;
     state.elapsedTime = 0;
-    state.shields = 3;
+    state.shields = cfg.shields;
+    state.movesLeft = cfg.moveCap;
+    state.usedCurrentPulse = false;
     state.pulseSafe = true;
     state.pulseTimer = 0;
-    state.safeDuration = 2.0;
-    state.lockedDuration = 1.3;
+    state.safeDuration = cfg.safeDuration;
+    state.lockedDuration = cfg.lockedDuration;
     state.activeCue = {
       x: WIDTH / 2,
       y: 56,
@@ -197,13 +249,14 @@
     state.wasMoving = false;
     state.feedbackText = "";
     state.feedbackTimer = 0;
-    state.firstOrbCollected = false;
+    state.firstOrbCollected = state.level > 1;
     state.violationCooldown = 0;
     state.flashTimer = 0;
     state.player.x = WIDTH / 2;
     state.player.y = HEIGHT / 2;
     state.rings = [{ x: WIDTH / 2, y: HEIGHT / 2, r: 10, alpha: 0.9 }];
     resetInteractiveObjects();
+    nextBtn.classList.add("hidden");
     updateHud();
     overlay.classList.add("hidden");
   }
@@ -230,9 +283,15 @@
       localStorage.setItem("pulse_step_best", String(state.best));
       bestValue.textContent = String(state.best);
     }
-    overlayTitle.textContent = "LEVEL 1 COMPLETE";
-    overlayDesc.innerHTML = `Synced: <strong>3 / 3</strong> &middot; Score: <strong>${state.score}</strong> &middot; Time: <strong>${state.elapsedTime.toFixed(1)}s</strong><br/>Press <strong>PLAY AGAIN</strong> to replay.`;
+    overlayTitle.textContent = `LEVEL ${state.level} COMPLETE`;
+    const total = state.interactiveNodes.length;
+    overlayDesc.innerHTML = `Synced: <strong>${total} / ${total}</strong> &middot; Score: <strong>${state.score}</strong> &middot; Time: <strong>${state.elapsedTime.toFixed(1)}s</strong><br/>Press <strong>PLAY AGAIN</strong>${state.level === 1 ? " or advance to <strong>LEVEL 2</strong>" : ""}.`;
     startBtn.textContent = "PLAY AGAIN";
+    if (state.level === 1) {
+      nextBtn.classList.remove("hidden");
+    } else {
+      nextBtn.classList.add("hidden");
+    }
     overlay.classList.remove("hidden");
   }
 
@@ -256,6 +315,7 @@
       state.activeCue.safe = state.pulseSafe;
 
       if (state.pulseSafe) {
+        state.usedCurrentPulse = false;
         state.rings.push({
           x: state.player.x,
           y: state.player.y,
@@ -284,6 +344,14 @@
 
     if (intent.active) {
       if (state.pulseSafe) {
+        if (state.movesLeft !== Infinity && !state.usedCurrentPulse) {
+          if (state.movesLeft <= 0) {
+            endGame("Out of Pulse Charges!");
+            return;
+          }
+          state.movesLeft -= 1;
+          state.usedCurrentPulse = true;
+        }
         state.player.x += intent.vx * state.player.speed * dt;
         state.player.y += intent.vy * state.player.speed * dt;
 
@@ -306,6 +374,20 @@
 
     state.wasMoving = intent.active;
 
+    // Secondary environmental switches (Level 2)
+    for (const sw of state.switches) {
+      if (sw.active) continue;
+      const dSw = Math.hypot(state.player.x - sw.x, state.player.y - sw.y);
+      if (dSw < state.player.radius + sw.r + 4 && state.pulseSafe) {
+        sw.active = true;
+        state.feedbackText = "SWITCH ON";
+        state.feedbackTimer = 0.7;
+        state.rings.push({ x: sw.x, y: sw.y, r: sw.r, alpha: 0.9 });
+      }
+    }
+
+    const switchesReady = state.switches.length === 0 || state.switches.every((s) => s.active);
+
     // Update interactive nodes (idle -> selected -> completed)
     for (const node of state.interactiveNodes) {
       if (node.state === "completed") continue;
@@ -315,7 +397,7 @@
         ? Math.hypot(state.pointer.x - node.x, state.pointer.y - node.y)
         : Infinity;
 
-      if (dPlayer < state.player.radius + node.r + 4 && state.pulseSafe) {
+      if (dPlayer < state.player.radius + node.r + 4 && state.pulseSafe && switchesReady) {
         node.state = "completed";
         state.firstOrbCollected = true;
         state.score += 10;
@@ -443,7 +525,8 @@
     ctx.fillStyle = activeColor;
     ctx.font = "700 13px Segoe UI, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(state.pulseSafe ? "SAFE PULSE — MOVE" : "LOCKED — HOLD STILL", 24, 42);
+    const capText = state.movesLeft !== Infinity ? `  |  CHARGES: ${state.movesLeft}` : "";
+    ctx.fillText((state.pulseSafe ? "SAFE PULSE — MOVE" : "LOCKED — HOLD STILL") + capText, 24, 42);
 
     // Positioned cue indicator & legal move feedback
     if (state.running) {
@@ -462,6 +545,24 @@
       ctx.font = "700 14px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(state.feedbackText, state.player.x, state.player.y - 26);
+    }
+
+    // Secondary environmental switches (Level 2)
+    for (const sw of state.switches) {
+      ctx.save();
+      ctx.translate(sw.x, sw.y);
+      ctx.strokeStyle = sw.active ? "#22f3c4" : "#ff9f1c";
+      ctx.fillStyle = sw.active ? "rgba(34, 243, 196, 0.25)" : "rgba(255, 159, 28, 0.2)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.rect(-sw.r, -sw.r, sw.r * 2, sw.r * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = sw.active ? "#22f3c4" : "#ff9f1c";
+      ctx.font = "700 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(sw.active ? "ON" : "SW", 0, 4);
+      ctx.restore();
     }
 
     // Interactive nodes (distinct idle, selected, completed states)
@@ -602,8 +703,9 @@
     state.pointer.active = false;
   });
 
-  startBtn.addEventListener("click", startGame);
-  retryBtn.addEventListener("click", startGame);
+  startBtn.addEventListener("click", () => startGame(state.level));
+  nextBtn.addEventListener("click", () => startGame(2));
+  retryBtn.addEventListener("click", () => startGame(state.level));
 
   // Single requestAnimationFrame loop
   requestAnimationFrame(loop);

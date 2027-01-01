@@ -184,6 +184,36 @@ canvas {
   font-weight: 700;
 }
 
+.overlay-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.next-btn {
+  appearance: none;
+  border: 1px solid var(--safe);
+  border-radius: 10px;
+  padding: 12px 22px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--safe);
+  background: rgba(34, 243, 196, 0.12);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.next-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(34, 243, 196, 0.24);
+}
+
+.hidden {
+  display: none !important;
+}
+
 #startBtn {
   appearance: none;
   border: none;
