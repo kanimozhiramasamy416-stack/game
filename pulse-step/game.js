@@ -804,7 +804,10 @@
   });
 
   muteBtn.addEventListener("click", toggleMute);
-  startBtn.addEventListener("click", () => startGame(state.level));
+  startBtn.addEventListener("click", () => {
+    const targetLevel = state.completed && state.level === 2 ? 1 : state.level;
+    startGame(targetLevel);
+  });
   nextBtn.addEventListener("click", () => startGame(2));
   retryBtn.addEventListener("click", () => startGame(state.level));
 
