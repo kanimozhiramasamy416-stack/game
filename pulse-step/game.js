@@ -33,8 +33,9 @@
     shields: 3,
     pulseSafe: true,
     pulseTimer: 0,
-    safeDuration: 1.8,
-    lockedDuration: 1.35,
+    safeDuration: 2.0,
+    lockedDuration: 1.3,
+    firstOrbCollected: false,
     violationCooldown: 0,
     flashTimer: 0,
     lastTime: 0,
@@ -55,6 +56,11 @@
       x: WIDTH / 2,
       y: HEIGHT / 2,
     },
+    inactiveHazards: [
+      { x: 160, y: 120, r: 16 },
+      { x: 800, y: 120, r: 16 },
+      { x: 800, y: 420, r: 16 },
+    ],
     rings: [],
   };
 
@@ -95,8 +101,9 @@
     state.shields = 3;
     state.pulseSafe = true;
     state.pulseTimer = 0;
-    state.safeDuration = 1.8;
-    state.lockedDuration = 1.35;
+    state.safeDuration = 2.0;
+    state.lockedDuration = 1.3;
+    state.firstOrbCollected = false;
     state.violationCooldown = 0;
     state.flashTimer = 0;
     state.player.x = WIDTH / 2;
@@ -187,6 +194,7 @@
     // Check orb pickup
     const dist = Math.hypot(state.player.x - state.orb.x, state.player.y - state.orb.y);
     if (dist < state.player.radius + state.orb.radius + 4) {
+      state.firstOrbCollected = true;
       state.score += 10;
       if (state.score > state.best) {
         state.best = state.score;
@@ -210,24 +218,66 @@
     }
   }
 
-  function draw() {
-    ctx.fillStyle = "#050811";
+  function drawSceneBackground() {
+    // Low-contrast deep cyber-horizon backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    bgGrad.addColorStop(0, "#050914");
+    bgGrad.addColorStop(1, "#0a1224");
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-    // Subtle grid
-    ctx.strokeStyle = "rgba(30, 45, 74, 0.35)";
+    // Distant Pulse Runner tower silhouettes (low contrast)
+    ctx.fillStyle = "rgba(18, 30, 56, 0.55)";
+    const towers = [
+      { x: 60, w: 48, h: 150 },
+      { x: 140, w: 34, h: 110 },
+      { x: 260, w: 56, h: 185 },
+      { x: 430, w: 42, h: 130 },
+      { x: 610, w: 62, h: 195 },
+      { x: 760, w: 44, h: 140 },
+      { x: 850, w: 52, h: 165 },
+    ];
+    for (const t of towers) {
+      ctx.fillRect(t.x, HEIGHT - t.h, t.w, t.h);
+    }
+
+    // Subtle circuit grid
+    ctx.strokeStyle = "rgba(30, 45, 74, 0.28)";
     ctx.lineWidth = 1;
-    for (let x = 40; x < WIDTH; x += 40) {
+    for (let x = 48; x < WIDTH; x += 48) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, HEIGHT);
       ctx.stroke();
     }
-    for (let y = 40; y < HEIGHT; y += 40) {
+    for (let y = 48; y < HEIGHT; y += 48) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(WIDTH, y);
       ctx.stroke();
+    }
+  }
+
+  function draw() {
+    drawSceneBackground();
+
+    // Inactive later hazards (muted, dormant)
+    for (const h of state.inactiveHazards) {
+      ctx.strokeStyle = "rgba(110, 128, 160, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(110, 128, 160, 0.16)";
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(142, 162, 200, 0.35)";
+      ctx.font = "600 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("OFFLINE", h.x, h.y + h.r + 12);
     }
 
     // Pulse rings
@@ -258,15 +308,29 @@
     ctx.textAlign = "left";
     ctx.fillText(state.pulseSafe ? "SAFE PULSE — MOVE" : "LOCKED — HOLD STILL", 24, 42);
 
-    // Orb
+    // Orb (high contrast)
     const orbGlow = 3 + Math.sin(state.orb.pulse) * 2;
     ctx.fillStyle = "#ffd166";
     ctx.shadowColor = "#ffd166";
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 16;
     ctx.beginPath();
     ctx.arc(state.orb.x, state.orb.y, state.orb.radius + orbGlow * 0.25, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+
+    // Guided starter hint for first interaction (removed after first orb collected)
+    if (state.running && !state.firstOrbCollected) {
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(state.orb.x, state.orb.y, state.orb.radius + 10 + orbGlow, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "700 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("HINT: Move here during SAFE PULSE", state.orb.x, state.orb.y - 24);
+    }
 
     // Player
     ctx.fillStyle = state.pulseSafe ? "#22f3c4" : "#ff3b7f";
