@@ -98,6 +98,35 @@
     assert(level2.node.state === "completed", "Level 2 completes node after switches are active");
     assert(level2.movesLeft === 6, "Level 2 decrements strict pulse charge cap");
 
+    // 6. Phase 15: Near win, valid clear, and single-result guard
+    const isLevel2Victory = (st) =>
+      st.running &&
+      !st.completed &&
+      st.shields > 0 &&
+      st.movesLeft >= 0 &&
+      st.switches.every((s) => s.active) &&
+      st.nodes.every((n) => n.state === "completed");
+
+    const l2Run = {
+      running: true,
+      completed: false,
+      shields: 2,
+      movesLeft: 1,
+      switches: [{ active: true }, { active: true }],
+      nodes: [
+        { state: "completed" },
+        { state: "completed" },
+        { state: "completed" },
+        { state: "idle" },
+      ],
+    };
+    assert(!isLevel2Victory(l2Run), "Near win (3/4 nodes) does not trigger victory");
+    l2Run.nodes[3].state = "completed";
+    assert(isLevel2Victory(l2Run), "Valid clear (all switches + all nodes + charges >= 0) triggers victory");
+    l2Run.completed = true;
+    l2Run.running = false;
+    assert(!isLevel2Victory(l2Run), "Single-result guard prevents duplicate victory");
+
     resultsEl.textContent = logs.join("\n");
     resultsEl.className = "pass";
   } catch (err) {

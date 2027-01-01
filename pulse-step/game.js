@@ -264,6 +264,7 @@
   }
 
   function endGame(reason = "Moved during LOCKED pulse (0 shields remaining).") {
+    if (!state.running || state.completed) return;
     state.running = false;
     if (state.score > state.best) {
       state.best = state.score;
@@ -277,6 +278,7 @@
   }
 
   function completeLevel() {
+    if (!state.running || state.completed) return;
     updateHud();
     state.completed = true;
     state.running = false;
