@@ -208,7 +208,7 @@
     overlay.classList.add("hidden");
   }
 
-  function endGame() {
+  function endGame(reason = "Moved during LOCKED pulse (0 shields remaining).") {
     state.running = false;
     if (state.score > state.best) {
       state.best = state.score;
@@ -216,7 +216,7 @@
     }
     updateHud();
     overlayTitle.textContent = "SYNC LOST";
-    overlayDesc.innerHTML = `Final Score: <strong>${state.score}</strong> &middot; Best: <strong>${state.best}</strong><br/>Press <strong>START GAME</strong> to try again.`;
+    overlayDesc.innerHTML = `${reason}<br/>Score: <strong>${state.score}</strong> &middot; Best: <strong>${state.best}</strong><br/>Press <strong>R</strong> or <strong>PLAY AGAIN</strong> to retry.`;
     startBtn.textContent = "PLAY AGAIN";
     overlay.classList.remove("hidden");
   }
@@ -560,6 +560,12 @@
   }
 
   window.addEventListener("keydown", (e) => {
+    if (e.code === "KeyR") {
+      e.preventDefault();
+      clearHeldInputs();
+      startGame();
+      return;
+    }
     if ((e.code === "Space" || e.code === "Enter") && !state.running) {
       e.preventDefault();
       startGame();
