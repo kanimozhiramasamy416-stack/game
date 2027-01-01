@@ -1,0 +1,288 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const startBtn = document.getElementById("startBtn");
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlayDesc = document.getElementById("overlayDesc");
+  const scoreValue = document.getElementById("scoreValue");
+  const shieldsValue = document.getElementById("shieldsValue");
+  const bestValue = document.getElementById("bestValue");
+
+  const WIDTH = canvas.width;
+  const HEIGHT = canvas.height;
+
+  const keys = new Set();
+  const MOVE_KEYS = new Set([
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "KeyW",
+    "KeyA",
+    "KeyS",
+    "KeyD",
+  ]);
+
+  const state = {
+    running: false,
+    score: 0,
+    best: Number(localStorage.getItem("pulse_step_best") || 0),
+    shields: 3,
+    pulseSafe: true,
+    pulseTimer: 0,
+    safeDuration: 1.8,
+    lockedDuration: 1.35,
+    violationCooldown: 0,
+    flashTimer: 0,
+    lastTime: 0,
+    player: {
+      x: WIDTH / 2,
+      y: HEIGHT / 2,
+      radius: 14,
+      speed: 260,
+    },
+    orb: {
+      x: 180,
+      y: 160,
+      radius: 11,
+      pulse: 0,
+    },
+    rings: [],
+  };
+
+  bestValue.textContent = String(state.best);
+
+  function spawnOrb() {
+    const margin = 48;
+    let nx = margin + Math.random() * (WIDTH - margin * 2);
+    let ny = margin + Math.random() * (HEIGHT - margin * 2);
+    const dx = nx - state.player.x;
+    const dy = ny - state.player.y;
+    if (Math.hypot(dx, dy) < 90) {
+      nx = state.player.x < WIDTH / 2 ? WIDTH - margin : margin;
+      ny = state.player.y < HEIGHT / 2 ? HEIGHT - margin : margin;
+    }
+    state.orb.x = nx;
+    state.orb.y = ny;
+  }
+
+  function updateHud() {
+    scoreValue.textContent = String(state.score);
+    shieldsValue.textContent = String(state.shields);
+    bestValue.textContent = String(state.best);
+  }
+
+  function startGame() {
+    state.running = true;
+    state.score = 0;
+    state.shields = 3;
+    state.pulseSafe = true;
+    state.pulseTimer = 0;
+    state.safeDuration = 1.8;
+    state.lockedDuration = 1.35;
+    state.violationCooldown = 0;
+    state.flashTimer = 0;
+    state.player.x = WIDTH / 2;
+    state.player.y = HEIGHT / 2;
+    state.rings = [{ x: WIDTH / 2, y: HEIGHT / 2, r: 10, alpha: 0.9 }];
+    spawnOrb();
+    updateHud();
+    overlay.classList.add("hidden");
+  }
+
+  function endGame() {
+    state.running = false;
+    if (state.score > state.best) {
+      state.best = state.score;
+      localStorage.setItem("pulse_step_best", String(state.best));
+    }
+    updateHud();
+    overlayTitle.textContent = "SYNC LOST";
+    overlayDesc.innerHTML = `Final Score: <strong>${state.score}</strong> &middot; Best: <strong>${state.best}</strong><br/>Press <strong>START GAME</strong> to try again.`;
+    startBtn.textContent = "PLAY AGAIN";
+    overlay.classList.remove("hidden");
+  }
+
+  function update(dt) {
+    if (!state.running) return;
+
+    state.pulseTimer += dt;
+    const currentLimit = state.pulseSafe ? state.safeDuration : state.lockedDuration;
+    if (state.pulseTimer >= currentLimit) {
+      state.pulseTimer = 0;
+      state.pulseSafe = !state.pulseSafe;
+      if (state.pulseSafe) {
+        state.rings.push({
+          x: state.player.x,
+          y: state.player.y,
+          r: 12,
+          alpha: 0.85,
+        });
+      }
+    }
+
+    if (state.violationCooldown > 0) {
+      state.violationCooldown = Math.max(0, state.violationCooldown - dt);
+    }
+    if (state.flashTimer > 0) {
+      state.flashTimer = Math.max(0, state.flashTimer - dt);
+    }
+
+    let vx = 0;
+    let vy = 0;
+    if (keys.has("ArrowLeft") || keys.has("KeyA")) vx -= 1;
+    if (keys.has("ArrowRight") || keys.has("KeyD")) vx += 1;
+    if (keys.has("ArrowUp") || keys.has("KeyW")) vy -= 1;
+    if (keys.has("ArrowDown") || keys.has("KeyS")) vy += 1;
+
+    const isMoving = vx !== 0 || vy !== 0;
+
+    if (isMoving) {
+      if (state.pulseSafe) {
+        const len = Math.hypot(vx, vy);
+        state.player.x += (vx / len) * state.player.speed * dt;
+        state.player.y += (vy / len) * state.player.speed * dt;
+
+        const r = state.player.radius + 6;
+        state.player.x = Math.max(r, Math.min(WIDTH - r, state.player.x));
+        state.player.y = Math.max(r, Math.min(HEIGHT - r, state.player.y));
+      } else if (state.violationCooldown <= 0) {
+        state.shields -= 1;
+        state.violationCooldown = 0.55;
+        state.flashTimer = 0.3;
+        updateHud();
+        if (state.shields <= 0) {
+          endGame();
+          return;
+        }
+      }
+    }
+
+    // Check orb pickup
+    const dist = Math.hypot(state.player.x - state.orb.x, state.player.y - state.orb.y);
+    if (dist < state.player.radius + state.orb.radius + 4) {
+      state.score += 10;
+      if (state.score > state.best) {
+        state.best = state.score;
+        localStorage.setItem("pulse_step_best", String(state.best));
+      }
+      // Gradually tighten pulse window for arcade progression
+      state.safeDuration = Math.max(0.95, state.safeDuration - 0.03);
+      state.lockedDuration = Math.max(0.85, state.lockedDuration - 0.015);
+      updateHud();
+      spawnOrb();
+    }
+
+    state.orb.pulse += dt * 4;
+    for (let i = state.rings.length - 1; i >= 0; i--) {
+      const ring = state.rings[i];
+      ring.r += dt * 240;
+      ring.alpha -= dt * 0.9;
+      if (ring.alpha <= 0) {
+        state.rings.splice(i, 1);
+      }
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = "#050811";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Subtle grid
+    ctx.strokeStyle = "rgba(30, 45, 74, 0.35)";
+    ctx.lineWidth = 1;
+    for (let x = 40; x < WIDTH; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, HEIGHT);
+      ctx.stroke();
+    }
+    for (let y = 40; y < HEIGHT; y += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(WIDTH, y);
+      ctx.stroke();
+    }
+
+    // Pulse rings
+    for (const ring of state.rings) {
+      ctx.strokeStyle = `rgba(34, 243, 196, ${ring.alpha})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Arena border & pulse status bar
+    const activeColor = state.pulseSafe ? "#22f3c4" : "#ff3b7f";
+    ctx.strokeStyle = activeColor;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, WIDTH - 4, HEIGHT - 4);
+
+    // Pulse countdown bar at top
+    const limit = state.pulseSafe ? state.safeDuration : state.lockedDuration;
+    const progress = Math.max(0, 1 - state.pulseTimer / limit);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+    ctx.fillRect(24, 16, WIDTH - 48, 8);
+    ctx.fillStyle = activeColor;
+    ctx.fillRect(24, 16, (WIDTH - 48) * progress, 8);
+
+    ctx.fillStyle = activeColor;
+    ctx.font = "700 13px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(state.pulseSafe ? "SAFE PULSE — MOVE" : "LOCKED — HOLD STILL", 24, 42);
+
+    // Orb
+    const orbGlow = 3 + Math.sin(state.orb.pulse) * 2;
+    ctx.fillStyle = "#ffd166";
+    ctx.shadowColor = "#ffd166";
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(state.orb.x, state.orb.y, state.orb.radius + orbGlow * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Player
+    ctx.fillStyle = state.pulseSafe ? "#22f3c4" : "#ff3b7f";
+    ctx.shadowColor = activeColor;
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(state.player.x, state.player.y, state.player.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Violation flash
+    if (state.flashTimer > 0) {
+      ctx.fillStyle = `rgba(255, 59, 127, ${state.flashTimer * 0.9})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
+  }
+
+  function loop(timestamp) {
+    if (!state.lastTime) state.lastTime = timestamp;
+    const dt = Math.min(0.05, (timestamp - state.lastTime) / 1000);
+    state.lastTime = timestamp;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (MOVE_KEYS.has(e.code)) {
+      e.preventDefault();
+      keys.add(e.code);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    keys.delete(e.code);
+  });
+
+  startBtn.addEventListener("click", startGame);
+
+  // Single requestAnimationFrame loop
+  requestAnimationFrame(loop);
+})();
