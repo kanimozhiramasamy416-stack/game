@@ -48,14 +48,14 @@
       shields: 2,
       moveCap: 8,
       nodes: [
-        { id: "l2-node-1", x: 140, y: 130, shape: "diamond", r: 15 },
-        { id: "l2-node-2", x: 820, y: 130, shape: "diamond", r: 15 },
-        { id: "l2-node-3", x: 140, y: 420, shape: "circle", r: 14 },
-        { id: "l2-node-4", x: 820, y: 420, shape: "circle", r: 14 },
+        { id: "l2-node-1", x: 140, y: 130, shape: "diamond", r: 15, symbol: "▲" },
+        { id: "l2-node-2", x: 820, y: 130, shape: "diamond", r: 15, symbol: "■" },
+        { id: "l2-node-3", x: 140, y: 420, shape: "circle", r: 14, symbol: "▲" },
+        { id: "l2-node-4", x: 820, y: 420, shape: "circle", r: 14, symbol: "■" },
       ],
       switches: [
-        { id: "sw-1", x: 340, y: 270, r: 16, active: false },
-        { id: "sw-2", x: 620, y: 270, r: 16, active: false },
+        { id: "sw-1", x: 340, y: 270, r: 16, active: false, symbol: "▲" },
+        { id: "sw-2", x: 620, y: 270, r: 16, active: false, symbol: "■" },
       ],
     },
   };
@@ -210,16 +210,18 @@
       y: n.y,
       shape: n.shape,
       r: n.r,
+      symbol: n.symbol || "",
       state: "idle",
-      resetValue: { x: n.x, y: n.y, shape: n.shape, r: n.r, state: "idle" },
+      resetValue: { x: n.x, y: n.y, shape: n.shape, r: n.r, symbol: n.symbol || "", state: "idle" },
     }));
     state.switches = cfg.switches.map((s) => ({
       id: s.id,
       x: s.x,
       y: s.y,
       r: s.r,
+      symbol: s.symbol || "",
       active: false,
-      resetValue: { x: s.x, y: s.y, r: s.r, active: false },
+      resetValue: { x: s.x, y: s.y, r: s.r, symbol: s.symbol || "", active: false },
     }));
     state.orb.x = state.interactiveNodes[0].x;
     state.orb.y = state.interactiveNodes[0].y;
@@ -559,9 +561,9 @@
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = sw.active ? "#22f3c4" : "#ff9f1c";
-      ctx.font = "700 10px Segoe UI, sans-serif";
+      ctx.font = "700 12px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(sw.active ? "ON" : "SW", 0, 4);
+      ctx.fillText(sw.symbol || (sw.active ? "ON" : "SW"), 0, 4);
       ctx.restore();
     }
 
@@ -606,6 +608,13 @@
         drawShape(node.r);
         ctx.fill();
         ctx.stroke();
+      }
+      if (node.symbol) {
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = node.state === "completed" ? "rgba(34, 243, 196, 0.85)" : "#050811";
+        ctx.font = "700 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(node.symbol, 0, 4);
       }
       ctx.restore();
     }
