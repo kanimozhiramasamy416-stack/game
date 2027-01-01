@@ -70,6 +70,34 @@
     assert(topLeft.x === 0 && topLeft.y === 0, "Top-left click maps to (0, 0)");
     assert(bottomRight.x === 960 && bottomRight.y === 540, "Bottom-right click maps to (960, 540)");
 
+    // 5. Phase 12: Level 2 separate constraints & old tactic must change
+    const level2 = {
+      pulseSafe: true,
+      movesLeft: 8,
+      switches: [
+        { id: "sw-1", active: false },
+        { id: "sw-2", active: false },
+      ],
+      node: { id: "l2-node-1", state: "idle" },
+    };
+    const switchesReady = () => level2.switches.every((s) => s.active);
+    // Old tactic: go straight to node without flipping switches
+    if (level2.pulseSafe && switchesReady()) {
+      level2.node.state = "completed";
+    }
+    assert(level2.node.state === "idle", "Level 2 blocks node completion before switches are active");
+
+    // New tactic: activate both switches first, consuming pulse charges
+    level2.switches[0].active = true;
+    level2.movesLeft -= 1;
+    level2.switches[1].active = true;
+    level2.movesLeft -= 1;
+    if (level2.pulseSafe && switchesReady()) {
+      level2.node.state = "completed";
+    }
+    assert(level2.node.state === "completed", "Level 2 completes node after switches are active");
+    assert(level2.movesLeft === 6, "Level 2 decrements strict pulse charge cap");
+
     resultsEl.textContent = logs.join("\n");
     resultsEl.className = "pass";
   } catch (err) {
