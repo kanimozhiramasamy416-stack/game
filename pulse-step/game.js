@@ -35,6 +35,15 @@
     pulseTimer: 0,
     safeDuration: 2.0,
     lockedDuration: 1.3,
+    activeCue: {
+      x: WIDTH / 2,
+      y: 56,
+      duration: 2.0,
+      safe: true,
+    },
+    wasMoving: false,
+    feedbackText: "",
+    feedbackTimer: 0,
     firstOrbCollected: false,
     violationCooldown: 0,
     flashTimer: 0,
@@ -169,6 +178,15 @@
     state.pulseTimer = 0;
     state.safeDuration = 2.0;
     state.lockedDuration = 1.3;
+    state.activeCue = {
+      x: WIDTH / 2,
+      y: 56,
+      duration: state.safeDuration,
+      safe: true,
+    };
+    state.wasMoving = false;
+    state.feedbackText = "";
+    state.feedbackTimer = 0;
     state.firstOrbCollected = false;
     state.violationCooldown = 0;
     state.flashTimer = 0;
@@ -196,11 +214,20 @@
   function update(dt) {
     if (!state.running) return;
 
+    const intent = getMovementIntent();
+    const prevSafe = state.pulseSafe;
+
+    // Single clock drives pulse state and active cue
     state.pulseTimer += dt;
     const currentLimit = state.pulseSafe ? state.safeDuration : state.lockedDuration;
     if (state.pulseTimer >= currentLimit) {
       state.pulseTimer = 0;
       state.pulseSafe = !state.pulseSafe;
+      state.activeCue.x = state.player.x;
+      state.activeCue.y = Math.max(64, state.player.y - 34);
+      state.activeCue.duration = state.pulseSafe ? state.safeDuration : state.lockedDuration;
+      state.activeCue.safe = state.pulseSafe;
+
       if (state.pulseSafe) {
         state.rings.push({
           x: state.player.x,
@@ -217,8 +244,16 @@
     if (state.flashTimer > 0) {
       state.flashTimer = Math.max(0, state.flashTimer - dt);
     }
+    if (state.feedbackTimer > 0) {
+      state.feedbackTimer = Math.max(0, state.feedbackTimer - dt);
+    }
 
-    const intent = getMovementIntent();
+    // Compare input just before and after cue change
+    const cueJustChanged = state.pulseSafe !== prevSafe;
+    if (cueJustChanged && !state.pulseSafe && state.wasMoving && !intent.active) {
+      state.feedbackText = "CLEAN STOP";
+      state.feedbackTimer = 0.6;
+    }
 
     if (intent.active) {
       if (state.pulseSafe) {
@@ -232,6 +267,8 @@
         state.shields -= 1;
         state.violationCooldown = 0.55;
         state.flashTimer = 0.3;
+        state.feedbackText = "LOCKED VIOLATION";
+        state.feedbackTimer = 0.7;
         updateHud();
         if (state.shields <= 0) {
           endGame();
@@ -239,6 +276,8 @@
         }
       }
     }
+
+    state.wasMoving = intent.active;
 
     // Update interactive nodes (idle -> selected -> completed)
     for (const node of state.interactiveNodes) {
@@ -253,6 +292,9 @@
         node.state = "completed";
         state.firstOrbCollected = true;
         state.score += 10;
+        state.feedbackText = "+10 SYNCED";
+        state.feedbackTimer = 0.75;
+        state.rings.push({ x: node.x, y: node.y, r: node.r, alpha: 0.9 });
         if (state.score > state.best) {
           state.best = state.score;
           localStorage.setItem("pulse_step_best", String(state.best));
@@ -372,6 +414,25 @@
     ctx.font = "700 13px Segoe UI, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(state.pulseSafe ? "SAFE PULSE — MOVE" : "LOCKED — HOLD STILL", 24, 42);
+
+    // Positioned cue indicator & legal move feedback
+    if (state.running) {
+      ctx.fillStyle = activeColor;
+      ctx.font = "700 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        state.activeCue.safe ? "CUE: SAFE" : "CUE: LOCKED",
+        state.activeCue.x,
+        state.activeCue.y
+      );
+    }
+
+    if (state.feedbackTimer > 0 && state.feedbackText) {
+      ctx.fillStyle = state.pulseSafe ? "#22f3c4" : "#ff3b7f";
+      ctx.font = "700 14px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(state.feedbackText, state.player.x, state.player.y - 26);
+    }
 
     // Interactive nodes (distinct idle, selected, completed states)
     const orbGlow = 3 + Math.sin(state.orb.pulse) * 2;
