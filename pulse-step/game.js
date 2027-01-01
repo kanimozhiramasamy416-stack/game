@@ -43,10 +43,10 @@
       switches: [],
     },
     2: {
-      safeDuration: 1.65,
+      safeDuration: 1.75,
       lockedDuration: 1.2,
       shields: 2,
-      moveCap: 8,
+      moveCap: 7,
       nodes: [
         { id: "l2-node-1", x: 140, y: 130, shape: "diamond", r: 15, symbol: "▲" },
         { id: "l2-node-2", x: 820, y: 130, shape: "diamond", r: 15, symbol: "■" },
