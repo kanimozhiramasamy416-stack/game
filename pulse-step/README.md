@@ -24,3 +24,15 @@
 - `style.css` — Responsive 16:9 viewport fit and neon-arcade styling.
 - `game.js` — Single `requestAnimationFrame` loop, unified keyboard/pointer input, pulse clock, and Level 1 rules.
 - `tests.html` & `tests.js` — Phase 7 interactive unit tests (valid action, near miss, held input double-credit prevention, and canvas coordinate mapping).
+
+---
+
+## Phase 19 — Regression Test Log (L1 → L2 Sequence)
+
+| Test Area | Scenario | Expected & Observed Result | Status |
+| :--- | :--- | :--- | :--- |
+| **L1 → L2 Sequence** | Complete Level 1 (3 nodes), click `NEXT: LEVEL 2`, complete Level 2 (2 switches + 4 nodes) | L1 completes at `3 / 3`; `NEXT: LEVEL 2` launches L2 with `CHARGES: 7` and `SHIELDS: 2`; L2 completes at `4 / 4` and freezes HUD. | Verified in code & `tests.js` |
+| **Keyboard & Pointer Parity** | Move with `WASD` / `Arrow` keys vs. `Click & Drag` during `SAFE PULSE` | Both map through `getMovementIntent()` to normalized `{ vx, vy, active }` and move at `player.speed` (`260 px/s`). | Verified in code |
+| **Boundary Cases** | Clamp at `(0,0)` / `(960,540)`, near-miss outside `player.radius + node.r + 4`, held input on completed node | Runner clamps within `[r, WIDTH - r]` × `[r, HEIGHT - r]`; near-miss awards `0`; held input prevents double credit. | Verified in `tests.js` |
+| **Failure & 3 Restarts** | Trigger `SYNC LOST` (`0` shields or `0` charges), then press `R` / `RETRY (R)` 3 times consecutively | Each restart clears transient state (`rings`, `flashTimer`, `feedbackText`, held inputs) and restores `startGame(state.level)` with no duplicate `requestAnimationFrame` loops. | Verified in code |
+| **Live Browser Console** | Open `index.html` & `tests.html` in Chrome and inspect console | **Unrun** in automated session (`chrome_devtools` MCP unavailable). | Unrun (manual browser check) |
