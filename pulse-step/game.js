@@ -46,11 +46,40 @@
       speed: 260,
     },
     orb: {
-      x: 180,
-      y: 160,
+      x: 220,
+      y: 180,
       radius: 11,
       pulse: 0,
     },
+    interactiveNodes: [
+      {
+        id: "node-1",
+        x: 220,
+        y: 180,
+        shape: "circle",
+        r: 14,
+        state: "idle",
+        resetValue: { x: 220, y: 180, shape: "circle", r: 14, state: "idle" },
+      },
+      {
+        id: "node-2",
+        x: 740,
+        y: 180,
+        shape: "diamond",
+        r: 15,
+        state: "idle",
+        resetValue: { x: 740, y: 180, shape: "diamond", r: 15, state: "idle" },
+      },
+      {
+        id: "node-3",
+        x: 480,
+        y: 410,
+        shape: "circle",
+        r: 14,
+        state: "idle",
+        resetValue: { x: 480, y: 410, shape: "circle", r: 14, state: "idle" },
+      },
+    ],
     pointer: {
       active: false,
       x: WIDTH / 2,
@@ -95,6 +124,18 @@
     bestValue.textContent = String(state.best);
   }
 
+  function resetInteractiveObjects() {
+    for (const node of state.interactiveNodes) {
+      node.x = node.resetValue.x;
+      node.y = node.resetValue.y;
+      node.shape = node.resetValue.shape;
+      node.r = node.resetValue.r;
+      node.state = node.resetValue.state;
+    }
+    state.orb.x = state.interactiveNodes[0].x;
+    state.orb.y = state.interactiveNodes[0].y;
+  }
+
   function startGame() {
     state.running = true;
     state.score = 0;
@@ -109,7 +150,7 @@
     state.player.x = WIDTH / 2;
     state.player.y = HEIGHT / 2;
     state.rings = [{ x: WIDTH / 2, y: HEIGHT / 2, r: 10, alpha: 0.9 }];
-    spawnOrb();
+    resetInteractiveObjects();
     updateHud();
     overlay.classList.add("hidden");
   }
@@ -191,20 +232,36 @@
       }
     }
 
-    // Check orb pickup
-    const dist = Math.hypot(state.player.x - state.orb.x, state.player.y - state.orb.y);
-    if (dist < state.player.radius + state.orb.radius + 4) {
-      state.firstOrbCollected = true;
-      state.score += 10;
-      if (state.score > state.best) {
-        state.best = state.score;
-        localStorage.setItem("pulse_step_best", String(state.best));
+    // Update interactive nodes (idle -> selected -> completed)
+    for (const node of state.interactiveNodes) {
+      if (node.state === "completed") continue;
+
+      const dPlayer = Math.hypot(state.player.x - node.x, state.player.y - node.y);
+      const dPointer = state.pointer.active
+        ? Math.hypot(state.pointer.x - node.x, state.pointer.y - node.y)
+        : Infinity;
+
+      if (dPlayer < state.player.radius + node.r + 4 && state.pulseSafe) {
+        node.state = "completed";
+        state.firstOrbCollected = true;
+        state.score += 10;
+        if (state.score > state.best) {
+          state.best = state.score;
+          localStorage.setItem("pulse_step_best", String(state.best));
+        }
+        state.safeDuration = Math.max(0.95, state.safeDuration - 0.03);
+        state.lockedDuration = Math.max(0.85, state.lockedDuration - 0.015);
+        updateHud();
+      } else if (dPlayer < 75 || dPointer < node.r + 18) {
+        node.state = "selected";
+      } else {
+        node.state = "idle";
       }
-      // Gradually tighten pulse window for arcade progression
-      state.safeDuration = Math.max(0.95, state.safeDuration - 0.03);
-      state.lockedDuration = Math.max(0.85, state.lockedDuration - 0.015);
-      updateHud();
-      spawnOrb();
+    }
+
+    // If all nodes are completed, reset them for the next wave
+    if (state.interactiveNodes.every((n) => n.state === "completed")) {
+      resetInteractiveObjects();
     }
 
     state.orb.pulse += dt * 4;
@@ -308,28 +365,64 @@
     ctx.textAlign = "left";
     ctx.fillText(state.pulseSafe ? "SAFE PULSE — MOVE" : "LOCKED — HOLD STILL", 24, 42);
 
-    // Orb (high contrast)
+    // Interactive nodes (distinct idle, selected, completed states)
     const orbGlow = 3 + Math.sin(state.orb.pulse) * 2;
-    ctx.fillStyle = "#ffd166";
-    ctx.shadowColor = "#ffd166";
-    ctx.shadowBlur = 16;
-    ctx.beginPath();
-    ctx.arc(state.orb.x, state.orb.y, state.orb.radius + orbGlow * 0.25, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
+    for (const node of state.interactiveNodes) {
+      ctx.save();
+      ctx.translate(node.x, node.y);
 
-    // Guided starter hint for first interaction (removed after first orb collected)
+      const drawShape = (radius) => {
+        ctx.beginPath();
+        if (node.shape === "diamond") {
+          ctx.moveTo(0, -radius);
+          ctx.lineTo(radius, 0);
+          ctx.lineTo(0, radius);
+          ctx.lineTo(-radius, 0);
+          ctx.closePath();
+        } else {
+          ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        }
+      };
+
+      if (node.state === "idle") {
+        ctx.fillStyle = "#ffd166";
+        ctx.shadowColor = "#ffd166";
+        ctx.shadowBlur = 14;
+        drawShape(node.r + orbGlow * 0.25);
+        ctx.fill();
+      } else if (node.state === "selected") {
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#22f3c4";
+        ctx.lineWidth = 3;
+        ctx.shadowColor = "#22f3c4";
+        ctx.shadowBlur = 18;
+        drawShape(node.r + 3);
+        ctx.fill();
+        ctx.stroke();
+      } else if (node.state === "completed") {
+        ctx.fillStyle = "rgba(34, 243, 196, 0.22)";
+        ctx.strokeStyle = "rgba(34, 243, 196, 0.65)";
+        ctx.lineWidth = 2;
+        drawShape(node.r);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Guided starter hint for first interaction (removed after first node completed)
     if (state.running && !state.firstOrbCollected) {
+      const first = state.interactiveNodes[0];
       ctx.strokeStyle = "rgba(255, 209, 102, 0.7)";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(state.orb.x, state.orb.y, state.orb.radius + 10 + orbGlow, 0, Math.PI * 2);
+      ctx.arc(first.x, first.y, first.r + 10 + orbGlow, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = "#ffd166";
       ctx.font = "700 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("HINT: Move here during SAFE PULSE", state.orb.x, state.orb.y - 24);
+      ctx.fillText("HINT: Move here during SAFE PULSE", first.x, first.y - 26);
     }
 
     // Player
